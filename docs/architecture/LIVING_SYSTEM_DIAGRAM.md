@@ -1,0 +1,97 @@
+# Diagrama Vivo del Sistema (Living System Diagram)
+
+> **Última actualización:** Cierre de Etapa Sync + Rediseño UX-10 + Contexto Multi-ADE In-App  
+> **Regla:** Este archivo debe actualizarse en cada hito para reflejar módulos reales, esquema Room, flujo de sincronización, navegación y estado de avance.
+
+## 1. Arquitectura Modular y Fronteras Limpias
+
+```mermaid
+flowchart LR
+    UI["app (UX-10 NavBar, RegisterSession, Settings+Sync, ProjectContext, ViewModels)"]
+    DOM["core:domain (Pure Kotlin: UseCases, Repository Contracts, SyncRepository)"]
+    MOD["core:model (Pure Kotlin: Data Contract 1.0.0, UUIDs, JSON/JSONL)"]
+    DATA["core:data (Room Repositories, SyncMutationRecorder, Backup & Import DataSources)"]
+    DB["core:database (AnclaDatabase Room v3, SyncDao, MIGRATION_1_2, MIGRATION_2_3)"]
+    SYNC["core:sync (OkHttp GoTrue/PostgREST/Realtime WS, Wi-Fi Gate, Keystore AuthStore, Worker)"]
+    BKP["core:backup (Pure Kotlin: ZIP v1 DTOs, SHA-256, CSV/JSONL)"]
+    IMP["core:legacyimport (Pure Kotlin: Package Reader & Deterministic Planner)"]
+
+    UI --> DOM
+    UI --> MOD
+    UI --> DATA
+    UI --> DB
+    UI --> SYNC
+    UI --> BKP
+    UI --> IMP
+    DOM --> MOD
+    DATA --> DOM
+    DATA --> DB
+    DATA --> BKP
+    DATA --> IMP
+    SYNC --> DOM
+    SYNC --> DB
+    SYNC --> MOD
+    DB --> MOD
+```
+
+## 2. Flujo de Sincronización Offline-First + Tiempo Real + Modo Wi-Fi
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario (Dispositivo A)
+    participant VM as ViewModel / UseCase
+    participant DB as Room ancla.db (Local Source of Truth)
+    participant Q as sync_outbox / sync_tombstones
+    participant P as Connectivity Policy (Wi-Fi / Any)
+    participant S as Supabase (Auth + Postgres RLS + Realtime WS)
+    participant B as Dispositivo B (Room + UI Flow)
+
+    U->>VM: Guardar / editar / purgar sesión
+    VM->>DB: Transacción atómica Room
+    DB->>Q: Encola mutación en sync_outbox o tombstone
+    DB-->>U: UI reactiva inmediata (0 ms espera de red)
+
+    Q->>P: Verifica sesión autenticada + política de red
+    alt Red permitida (Tiempo real o Wi-Fi activo)
+        P->>S: Upsert idempotente (on_conflict=id) / DELETE tombstone
+        S-->>B: Realtime postgres_changes (WebSocket)
+        B->>B: Merge seguro en Room (sin re-encolar outbox)
+        B-->>B: UI de Dispositivo B actualizada en vivo
+    else Offline o Esperando Wi-Fi
+        P-->>Q: Mantiene cola local segura hasta reconexión / WorkManager
+    end
+```
+
+## 3. Mapa de Navegación UX-10 y Pantallas
+
+```mermaid
+flowchart TD
+    GATE["ContinuityGate (Recuperación segura / Primera apertura)"] --> ROOT["AnclaRootScaffold (NavigationBar)"]
+
+    ROOT --> HOME["Tab 1: Inicio (Pulso semanal, Estado Sync, CTA + Registrar, Sesiones recientes)"]
+    ROOT --> HIST["Tab 2: Historial (Búsqueda, Filtros por origen/técnica/fecha)"]
+    ROOT --> INS["Tab 3: Análisis (Canvas semanal, Técnicas, Auditoría D5/D6)"]
+    ROOT --> SET["Tab 4: Ajustes (Cuenta/Sync Supabase, Wi-Fi Toggle, Preferencias, Backups, Contexto Dev, Compartir APK)"]
+
+    HOME -->|"+ Registrar sesión / 5 min / Borrador"| REG["RegisterSessionScreen (Rápido / Detallado, D6, Post-Save D5)"]
+    HOME -->|"Tap sesión"| DET["SessionDetailScreen (Edición, Reflexión, Evaluaciones D5, Papelera)"]
+    HIST -->|"Tap sesión"| DET
+    INS -->|"Completar sesión"| DET
+
+    SET -->|"Respaldos"| BKP_UI["BackupRestoreScreen & ContinuityScreen"]
+    BKP_UI -->|"Importar historial"| IMP_UI["LegacyImportScreen"]
+    SET -->|"Papelera"| TRASH["TrashScreen"]
+    SET -->|"Guía 0-10 / Diccionario"| GUIDE["PracticeGuideScreen"]
+    SET -->|"Contexto y Diagrama Dev"| CTX["ProjectContextScreen (Diagrama vivo + Errores/Aciertos + Gate)"]
+```
+
+## 4. Tablero de Progreso por Etapas
+
+```mermaid
+flowchart LR
+    S1["A–D7B + Safety Gate + UX-1..UX-9 ✅ Completado"] --> S2["Paso 1: Contexto Multi-ADE + Seguridad GitHub ✅ Completado"]
+    S2 --> S3["Paso 2: Room v3 + :core:sync Supabase Realtime ✅ Completado"]
+    S3 --> S4["Paso 3: Rediseño UX-10 + NavigationBar ✅ Completado"]
+    S4 --> S5["Paso 4: Vista In-App ProjectContextScreen ✅ Completado"]
+    S5 --> S6["Paso 5: Validación Emulador + Push GitHub ✅ Validado"]
+```

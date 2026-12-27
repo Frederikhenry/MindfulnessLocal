@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Anillo superior del ancla centrado en zona segura adaptativa -->
+    <path
+        android:pathData="M54,28 A5,5 0 1,0 54.01,28 Z"
+        android:strokeColor="#4DB6AC"
+        android:strokeWidth="4.2" />
+    <!-- Eje vertical de estabilidad (ancla interior) -->
+    <path
+        android:pathData="M54,38 L54,71"
+        android:strokeColor="#4DB6AC"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round" />
+    <!-- Arco de respiración consciente (onda de calma horizontal) -->
+    <path
+        android:pathData="M39,47 C45,43.5 63,43.5 69,47"
+        android:strokeColor="#4DB6AC"
+        android:strokeWidth="4.0"
+        android:strokeLineCap="round" />
+    <!-- Creciente orgánico de arraigo -->
+    <path
+        android:pathData="M33,56 C37,76 71,76 75,56"
+        android:strokeColor="#4DB6AC"
+        android:strokeWidth="5.0"
+        android:strokeLineCap="round" />
+</vector>

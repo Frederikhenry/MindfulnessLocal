@@ -1,0 +1,2 @@
+{"id":"40000000-0000-4000-8000-000000000001","sessionId":"10000000-0000-4000-8000-000000000002","category":"CONTEXT","catalogItemId":null,"rawText":"Synthetic quiet place.","isPrimary":true,"intensity":3,"source":"FREE_TEXT","createdAt":"2024-05-11T13:16:00Z"}
+{"id":"40000000-0000-4000-8000-000000000002","sessionId":"10000000-0000-4000-8000-000000000002","category":"DISTRACTION","catalogItemId":null,"rawText":"Synthetic passing thought.","isPrimary":false,"intensity":null,"source":"FREE_TEXT","createdAt":"2024-05-11T13:17:00Z"}

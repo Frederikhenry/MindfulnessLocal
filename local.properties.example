@@ -1,0 +1,9 @@
+# Local machine configuration (NEVER commit local.properties)
+# Copy this file to local.properties and fill in your own environment values.
+
+sdk.dir=/path/to/Android/Sdk
+
+# Optional Supabase Cloud Sync (keep real project keys out of Git)
+# Use ONLY the public/publishable anon key on mobile; NEVER place a service_role secret here.
+SUPABASE_URL=
+SUPABASE_PUBLISHABLE_KEY=

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="database" path="ancla.db" requireFlags="clientSideEncryption" />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="cache" path="." />
+    <exclude domain="external" path="." />
+    <exclude domain="noBackup" path="." />
+</full-backup-content>

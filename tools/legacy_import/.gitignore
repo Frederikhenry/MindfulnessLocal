@@ -1,0 +1,9 @@
+.venv/
+input/
+output/
+private/
+*.ancla-import.zip
+*.xlsx
+*.egg-info/
+__pycache__/
+*.py[cod]
