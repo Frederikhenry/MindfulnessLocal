@@ -8,6 +8,7 @@ Before making any change:
 3. Read [`docs/handoff/ERRORS_AND_WINS.md`](docs/handoff/ERRORS_AND_WINS.md)
 4. Read [`docs/architecture/LIVING_SYSTEM_DIAGRAM.md`](docs/architecture/LIVING_SYSTEM_DIAGRAM.md)
 5. Read [`docs/security/DATA_SAFETY_GATE.md`](docs/security/DATA_SAFETY_GATE.md)
+6. Check for user In-App Feedback backlog items (`Ajustes -> Contexto vivo del proyecto -> Feedback`, pasted Markdown export, or read-only `adb -s <serial> exec-out run-as bo.com.fdx.mindfulnesslocal cat files/ancla_feedback_backlog.md`) to see what the user flagged as missing (*Falta*), excess (*Sobra*), or improvements along with screen & target module provenance.
 
 ## Quick Architecture & Safety Rules
 - **Offline-first Room database** (`ancla.db`) is the local source of truth; physical devices carry irreplaceable personal data — NEVER run `pm clear`, `uninstall`, or `connectedDebugAndroidTest` against physical devices.

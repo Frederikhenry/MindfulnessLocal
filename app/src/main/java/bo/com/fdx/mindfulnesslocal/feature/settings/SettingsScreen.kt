@@ -4,9 +4,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -40,6 +42,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import bo.com.fdx.mindfulnesslocal.R
+import bo.com.fdx.mindfulnesslocal.feature.feedback.InAppFeedbackUiState
+import bo.com.fdx.mindfulnesslocal.feature.feedback.InAppFeedbackViewModel
+import bo.com.fdx.mindfulnesslocal.feature.feedback.SettingsFeedbackSummaryCard
 import bo.com.fdx.mindfulnesslocal.feature.habits.HabitGoalsAndRemindersCard
 import bo.com.fdx.mindfulnesslocal.feature.habits.HabitUiState
 import bo.com.fdx.mindfulnesslocal.feature.habits.HabitViewModel
@@ -72,6 +77,9 @@ fun SettingsRoute(
     onOpenProjectContext: () -> Unit,
     modifier: Modifier = Modifier,
     habitViewModel: HabitViewModel? = null,
+    feedbackViewModel: InAppFeedbackViewModel? = null,
+    onAddFeedbackFromSettings: () -> Unit = {},
+    onOpenFeedbackBacklog: () -> Unit = onOpenProjectContext,
 ) {
     val syncState by syncViewModel.uiState.collectAsStateWithLifecycle()
     val manualState by manualSessionViewModel.uiState.collectAsStateWithLifecycle()
@@ -80,6 +88,11 @@ fun SettingsRoute(
         habitViewModel.uiState.collectAsStateWithLifecycle().value
     } else {
         HabitUiState(isLoading = false)
+    }
+    val feedbackState = if (feedbackViewModel != null) {
+        feedbackViewModel.uiState.collectAsStateWithLifecycle().value
+    } else {
+        InAppFeedbackUiState()
     }
 
     SettingsScreen(
@@ -94,6 +107,10 @@ fun SettingsRoute(
         onStreakAtRiskReminderToggled = { enabled -> habitViewModel?.onStreakAtRiskReminderToggled(enabled) },
         onShowGratitudeCapsuleChanged = { enabled -> habitViewModel?.onShowGratitudeCapsuleChanged(enabled) },
         onDismissHabitFeedback = { habitViewModel?.dismissReminderFeedback() },
+        feedbackEntriesCount = feedbackState.entries.size,
+        feedbackOpenCount = feedbackState.openCount,
+        onAddFeedbackFromSettings = onAddFeedbackFromSettings,
+        onOpenFeedbackBacklog = onOpenFeedbackBacklog,
         onEmailChanged = syncViewModel::onEmailChanged,
         onPasswordChanged = syncViewModel::onPasswordChanged,
         onAuthModeSelected = syncViewModel::onModeSelected,
@@ -177,6 +194,10 @@ fun SettingsScreen(
     onStreakAtRiskReminderToggled: (Boolean) -> Unit = {},
     onShowGratitudeCapsuleChanged: (Boolean) -> Unit = {},
     onDismissHabitFeedback: () -> Unit = {},
+    feedbackEntriesCount: Int = 0,
+    feedbackOpenCount: Int = 0,
+    onAddFeedbackFromSettings: () -> Unit = {},
+    onOpenFeedbackBacklog: () -> Unit = onOpenProjectContext,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -414,6 +435,13 @@ fun SettingsScreen(
                 }
             }
 
+            SettingsFeedbackSummaryCard(
+                entriesCount = feedbackEntriesCount,
+                openCount = feedbackOpenCount,
+                onAddFeedbackFromSettings = onAddFeedbackFromSettings,
+                onOpenFeedbackBacklog = onOpenFeedbackBacklog,
+            )
+
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = MaterialTheme.shapes.large,
@@ -470,6 +498,8 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            Spacer(Modifier.height(64.dp))
         }
     }
 

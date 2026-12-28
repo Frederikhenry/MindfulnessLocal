@@ -200,15 +200,23 @@ class ProjectContextViewModel(
                 detail = "ComputeHabitAndValueUseCase calcula rachas, Escudos de Pausa (cada 5 días), mapa 16 semanas, Camino de Ancla, Qué funciona mejor y Cápsula de gratitud sin tocar Room v3 ni Postgres.",
                 preventionRule = "Mantener cálculos deterministas en :core:domain y preferencias/recordatorios en noBackupFilesDir + WorkManager.",
             ),
+            ContextLedgerItem(
+                id = "win-inapp-feedback",
+                isWin = true,
+                title = "Acierto: Feedback in-app con trazabilidad Multi-ADE",
+                detail = "AtomicFileInAppFeedbackStore guarda notas ilimitadas (Falta/Sobra/Mejora/Fricción) en filesDir/ancla_inapp_feedback_v1.json y ancla_feedback_backlog.md con pantalla, disparador y módulos destino.",
+                preventionRule = "Al retomar desarrollo desde cualquier ADE, revisar ProjectContextScreen -> Feedback o ancla_feedback_backlog.md vía ADB/exportación.",
+            ),
         )
 
         val DEFAULT_ADE_CHECKLIST: List<String> = listOf(
             "1. Leer AGENTS.md, CLAUDE.md, docs/handoff/CONTINUITY.md y docs/architecture/LIVING_SYSTEM_DIAGRAM.md antes de editar.",
-            "2. Preservar Data Safety Gate: cero fallbackToDestructiveMigration*, solo MIGRATION_1_2 y MIGRATION_2_3 verificadas.",
-            "3. Preservar D2 (Sin especificar = techniqueId null) y D5 (0 != Sin registrar; evaluaciones fuera de listas/búsqueda).",
-            "4. Usar solo SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY vía local.properties; jamás incluir service_role en el APK.",
-            "5. Antes de terminar cada hito: actualizar CONTINUITY.md, ERRORS_AND_WINS.md y LIVING_SYSTEM_DIAGRAM.md.",
-            "6. Correr test unitarios JVM + RepoSecurityHygieneTest + AnclaDataSafetyGuardTest (y emulador clon aislado si cambia BD/UI).",
+            "2. Descubrir feedback pendiente del usuario: revisar Ajustes -> Contexto vivo -> Feedback o extraer via `adb -s <serial> exec-out run-as bo.com.fdx.mindfulnesslocal cat files/ancla_feedback_backlog.md`.",
+            "3. Preservar Data Safety Gate: cero fallbackToDestructiveMigration*, solo MIGRATION_1_2 y MIGRATION_2_3 verificadas.",
+            "4. Preservar D2 (Sin especificar = techniqueId null) y D5 (0 != Sin registrar; evaluaciones fuera de listas/búsqueda).",
+            "5. Usar solo SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY vía local.properties; jamás incluir service_role en el APK.",
+            "6. Antes de terminar cada hito: actualizar CONTINUITY.md, ERRORS_AND_WINS.md y LIVING_SYSTEM_DIAGRAM.md.",
+            "7. Correr test unitarios JVM + RepoSecurityHygieneTest + AnclaDataSafetyGuardTest (y emulador clon aislado si cambia BD/UI).",
         )
     }
 }

@@ -7,7 +7,7 @@
 
 ```mermaid
 flowchart LR
-    UI["app (UX-10 NavBar, HabitPulse/Heatmap/Gratitude, RegisterSession, Settings+Sync+Reminders, ProjectContext)"]
+    UI["app (UX-10 NavBar, HabitPulse/Heatmap/Gratitude, RegisterSession, Settings+Sync+Reminders, GlobalFeedback+Backlog, ProjectContext)"]
     DOM["core:domain (Pure Kotlin: UseCases, ComputeHabitAndValueUseCase, Repository Contracts, SyncRepository)"]
     MOD["core:model (Pure Kotlin: Data Contract 1.0.0, UUIDs, JSON/JSONL)"]
     DATA["core:data (Room Repositories, SyncMutationRecorder, Backup & Import DataSources)"]
@@ -82,7 +82,9 @@ flowchart TD
     BKP_UI -->|"Importar historial"| IMP_UI["LegacyImportScreen"]
     SET -->|"Papelera"| TRASH["TrashScreen"]
     SET -->|"Guía 0-10 / Diccionario"| GUIDE["PracticeGuideScreen"]
-    SET -->|"Contexto y Diagrama Dev"| CTX["ProjectContextScreen (Diagrama vivo + Errores/Aciertos + Gate)"]
+    SET -->|"Contexto y Diagrama Dev"| CTX["ProjectContextScreen (Diagrama vivo + Errores/Aciertos + Handoff + Backlog Feedback ADE)"]
+    ROOT -.->|"Botón flotante Feedback"| FB["InAppFeedbackComposerSheet (Falta/Sobra/Mejora, texto ilimitado + Trazabilidad)"]
+    FB -->|"Guarda JSON + Backlog .md en filesDir"| CTX
 ```
 
 ## 4. Tablero de Progreso por Etapas
@@ -95,4 +97,5 @@ flowchart LR
     S4 --> S5["Paso 4: Vista In-App ProjectContextScreen ✅ Completado"]
     S5 --> S6["Paso 5: Validación Emulador + Push GitHub ✅ Validado"]
     S6 --> S7["Paso 6: Racha + Escudos, Heatmap, Qué funciona mejor & Recordatorios Opt-In ✅ Validado"]
+    S7 --> S8["Paso 7: Feedback In-App Ilimitado + Trazabilidad & Descubrimiento Multi-ADE ✅ Validado"]
 ```

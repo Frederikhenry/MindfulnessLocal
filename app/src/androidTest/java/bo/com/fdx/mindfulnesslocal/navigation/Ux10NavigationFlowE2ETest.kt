@@ -255,9 +255,9 @@ class Ux10NavigationFlowE2ETest {
                                 onOpenBackup = {},
                                 onOpenProtection = {},
                                 onOpenImportHistory = {},
-                                onOpenProjectContext = { dest = AnclaDestination.ProjectContext },
+                                onOpenProjectContext = { dest = AnclaDestination.ProjectContext() },
                             )
-                            AnclaDestination.ProjectContext -> ProjectContextRoute(
+                            is AnclaDestination.ProjectContext -> ProjectContextRoute(
                                 viewModel = contextVm,
                                 onNavigateBack = { dest = AnclaDestination.Settings },
                             )

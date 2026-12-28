@@ -8,7 +8,7 @@ sealed interface AnclaDestination {
     data class History(val initialSourceFilter: HistorySourceFilter = HistorySourceFilter.ALL) : AnclaDestination
     data object Insights : AnclaDestination
     data object Settings : AnclaDestination
-    data object ProjectContext : AnclaDestination
+    data class ProjectContext(val initialTab: Int = 0) : AnclaDestination
     data class PracticeGuide(
         val initialTab: Int = 0,
         val returnTo: AnclaDestination = Home,

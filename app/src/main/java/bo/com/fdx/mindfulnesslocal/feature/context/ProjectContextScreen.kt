@@ -47,18 +47,40 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import bo.com.fdx.mindfulnesslocal.domain.sync.SyncConnectionState
 import bo.com.fdx.mindfulnesslocal.domain.sync.SyncNetworkPolicy
+import bo.com.fdx.mindfulnesslocal.feature.feedback.FeedbackKind
+import bo.com.fdx.mindfulnesslocal.feature.feedback.FeedbackStatus
+import bo.com.fdx.mindfulnesslocal.feature.feedback.InAppFeedbackMarkdownFormatter
+import bo.com.fdx.mindfulnesslocal.feature.feedback.InAppFeedbackUiState
+import bo.com.fdx.mindfulnesslocal.feature.feedback.InAppFeedbackViewModel
+import bo.com.fdx.mindfulnesslocal.feature.feedback.ProjectContextFeedbackTab
 
 @Composable
 fun ProjectContextRoute(
     viewModel: ProjectContextViewModel,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    initialTab: Int = 0,
+    feedbackViewModel: InAppFeedbackViewModel? = null,
+    onAddFeedbackFromContext: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val feedbackState = if (feedbackViewModel != null) {
+        feedbackViewModel.uiState.collectAsStateWithLifecycle().value
+    } else {
+        InAppFeedbackUiState()
+    }
     ProjectContextScreen(
         state = state,
         onNavigateBack = onNavigateBack,
         onTriggerSyncCheck = viewModel::triggerSyncNow,
+        initialTab = initialTab,
+        feedbackState = feedbackState,
+        onAddFeedbackFromContext = onAddFeedbackFromContext,
+        onFeedbackStatusFilterChanged = { status -> feedbackViewModel?.onStatusFilterChanged(status) },
+        onFeedbackKindFilterChanged = { kind -> feedbackViewModel?.onKindFilterChanged(kind) },
+        onUpdateFeedbackStatus = { id, status -> feedbackViewModel?.updateEntryStatus(id, status) },
+        onUpdateFeedbackEscalationNote = { id, note -> feedbackViewModel?.updateEscalationNote(id, note) },
+        onDeleteFeedbackEntry = { id -> feedbackViewModel?.deleteEntry(id) },
         modifier = modifier,
     )
 }
@@ -76,8 +98,16 @@ fun ProjectContextScreen(
     onNavigateBack: () -> Unit,
     onTriggerSyncCheck: () -> Unit = {},
     modifier: Modifier = Modifier,
+    initialTab: Int = 0,
+    feedbackState: InAppFeedbackUiState = InAppFeedbackUiState(),
+    onAddFeedbackFromContext: () -> Unit = {},
+    onFeedbackStatusFilterChanged: (FeedbackStatus?) -> Unit = {},
+    onFeedbackKindFilterChanged: (FeedbackKind?) -> Unit = {},
+    onUpdateFeedbackStatus: (String, FeedbackStatus) -> Unit = { _, _ -> },
+    onUpdateFeedbackEscalationNote: (String, String) -> Unit = { _, _ -> },
+    onDeleteFeedbackEntry: (String) -> Unit = {},
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
     var ledgerFilter by remember { mutableStateOf(LedgerFilter.ALL) }
 
     Scaffold(
@@ -120,6 +150,20 @@ fun ProjectContextScreen(
                     text = { Text("Handoff ADE") },
                     modifier = Modifier.testTag("context-tab-handoff"),
                 )
+                Tab(
+                    selected = selectedTab == 3,
+                    onClick = { selectedTab = 3 },
+                    text = {
+                        Text(
+                            if (feedbackState.openCount > 0) {
+                                "Feedback (${feedbackState.openCount})"
+                            } else {
+                                "Feedback"
+                            },
+                        )
+                    },
+                    modifier = Modifier.testTag("context-tab-feedback"),
+                )
             }
 
             Column(
@@ -139,7 +183,17 @@ fun ProjectContextScreen(
                         filter = ledgerFilter,
                         onFilterChanged = { ledgerFilter = it },
                     )
-                    else -> HandoffAndSecurityTab(state = state)
+                    2 -> HandoffAndSecurityTab(state = state)
+                    else -> ProjectContextFeedbackTab(
+                        uiState = feedbackState,
+                        onAddFeedbackFromHere = onAddFeedbackFromContext,
+                        onStatusFilterChanged = onFeedbackStatusFilterChanged,
+                        onKindFilterChanged = onFeedbackKindFilterChanged,
+                        onUpdateStatus = onUpdateFeedbackStatus,
+                        onUpdateEscalationNote = onUpdateFeedbackEscalationNote,
+                        onDeleteEntry = onDeleteFeedbackEntry,
+                        markdownBacklogText = InAppFeedbackMarkdownFormatter.formatBacklogMarkdown(feedbackState.entries),
+                    )
                 }
             }
         }

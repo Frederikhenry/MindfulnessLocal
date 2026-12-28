@@ -27,6 +27,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import bo.com.fdx.mindfulnesslocal.BuildConfig
 import bo.com.fdx.mindfulnesslocal.R
 import bo.com.fdx.mindfulnesslocal.di.AnclaAppGraph
 import bo.com.fdx.mindfulnesslocal.domain.sync.SyncAuthState
@@ -41,6 +42,10 @@ import bo.com.fdx.mindfulnesslocal.feature.continuity.ContinuityLoadingScreen
 import bo.com.fdx.mindfulnesslocal.feature.continuity.ContinuityRecoveryGateScreen
 import bo.com.fdx.mindfulnesslocal.feature.continuity.ContinuityRoute
 import bo.com.fdx.mindfulnesslocal.feature.continuity.ContinuityViewModel
+import bo.com.fdx.mindfulnesslocal.feature.feedback.GlobalFeedbackFab
+import bo.com.fdx.mindfulnesslocal.feature.feedback.InAppFeedbackComposerSheet
+import bo.com.fdx.mindfulnesslocal.feature.feedback.InAppFeedbackRouteCatalog
+import bo.com.fdx.mindfulnesslocal.feature.feedback.InAppFeedbackViewModel
 import bo.com.fdx.mindfulnesslocal.feature.habits.HabitViewModel
 import bo.com.fdx.mindfulnesslocal.feature.history.SessionHistoryRoute
 import bo.com.fdx.mindfulnesslocal.feature.history.SessionHistoryViewModel
@@ -149,13 +154,45 @@ fun AnclaNavHost(appGraph: AnclaAppGraph) {
                 factory = appGraph.habitViewModelFactory(),
             )
             val habitState by habitViewModel.uiState.collectAsStateWithLifecycle()
+            val manualState by manualSessionViewModel.uiState.collectAsStateWithLifecycle()
+            val feedbackViewModel: InAppFeedbackViewModel = viewModel(
+                key = "in-app-feedback-shared",
+                factory = appGraph.inAppFeedbackViewModelFactory(),
+            )
+            val feedbackState by feedbackViewModel.uiState.collectAsStateWithLifecycle()
+
+            fun openFeedbackComposerFrom(triggerMethod: String) {
+                val (capturedCtx, suggestedAreas) = InAppFeedbackRouteCatalog.resolve(
+                    destination = destination,
+                    triggerMethod = triggerMethod,
+                    appVersion = BuildConfig.VERSION_NAME,
+                    schemaVersion = 3,
+                    syncConnectionLabel = syncState.status.connectionState.name,
+                    activeSessionsCount = manualState.practicePulse.totalActiveSessions,
+                )
+                feedbackViewModel.openComposer(
+                    context = capturedCtx,
+                    suggestedFocusAreas = suggestedAreas,
+                )
+            }
 
             val showBottomBar = destination is AnclaDestination.Home ||
                 destination is AnclaDestination.History ||
                 destination is AnclaDestination.Insights ||
                 destination is AnclaDestination.Settings
 
+            val showGlobalFeedbackFab = !feedbackState.isComposerOpen &&
+                destination !is AnclaDestination.ProjectContext
+
             Scaffold(
+                floatingActionButton = {
+                    if (showGlobalFeedbackFab) {
+                        GlobalFeedbackFab(
+                            openCount = feedbackState.openCount,
+                            onClick = { openFeedbackComposerFrom("Botón flotante global en pantalla") },
+                        )
+                    }
+                },
                 bottomBar = {
                     if (showBottomBar) {
                         AnclaBottomNavigationBar(
@@ -340,12 +377,19 @@ fun AnclaNavHost(appGraph: AnclaAppGraph) {
                                 onOpenBackup = { destination = AnclaDestination.Backup() },
                                 onOpenProtection = { destination = AnclaDestination.Protection() },
                                 onOpenImportHistory = { destination = AnclaDestination.ImportHistory },
-                                onOpenProjectContext = { destination = AnclaDestination.ProjectContext },
+                                onOpenProjectContext = { destination = AnclaDestination.ProjectContext() },
                                 habitViewModel = habitViewModel,
+                                feedbackViewModel = feedbackViewModel,
+                                onAddFeedbackFromSettings = {
+                                    openFeedbackComposerFrom("Tarjeta Feedback en Ajustes")
+                                },
+                                onOpenFeedbackBacklog = {
+                                    destination = AnclaDestination.ProjectContext(initialTab = 3)
+                                },
                             )
                         }
 
-                        AnclaDestination.ProjectContext -> {
+                        is AnclaDestination.ProjectContext -> {
                             val contextViewModel: ProjectContextViewModel = viewModel(
                                 key = "project-context",
                                 factory = appGraph.projectContextViewModelFactory(),
@@ -353,6 +397,11 @@ fun AnclaNavHost(appGraph: AnclaAppGraph) {
                             ProjectContextRoute(
                                 viewModel = contextViewModel,
                                 onNavigateBack = { destination = AnclaDestination.Settings },
+                                initialTab = current.initialTab,
+                                feedbackViewModel = feedbackViewModel,
+                                onAddFeedbackFromContext = {
+                                    openFeedbackComposerFrom("Pestaña Feedback en Contexto Multi-ADE")
+                                },
                             )
                         }
 
@@ -470,6 +519,20 @@ fun AnclaNavHost(appGraph: AnclaAppGraph) {
                         }
                     }
                 }
+            }
+            if (feedbackState.isComposerOpen) {
+                InAppFeedbackComposerSheet(
+                    uiState = feedbackState,
+                    onDismiss = feedbackViewModel::dismissComposer,
+                    onKindSelected = feedbackViewModel::onKindSelected,
+                    onFocusAreaChanged = feedbackViewModel::onFocusAreaChanged,
+                    onTextChanged = feedbackViewModel::onTextChanged,
+                    onSaveAndClose = { feedbackViewModel.saveFeedback(keepOpenForAnother = false) },
+                    onSaveAndAddAnother = { feedbackViewModel.saveFeedback(keepOpenForAnother = true) },
+                    onOpenFeedbackBacklog = {
+                        destination = AnclaDestination.ProjectContext(initialTab = 3)
+                    },
+                )
             }
         }
     }
