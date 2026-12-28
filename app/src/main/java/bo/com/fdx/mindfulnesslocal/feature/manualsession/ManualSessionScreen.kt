@@ -114,6 +114,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import bo.com.fdx.mindfulnesslocal.domain.usecase.ObservationCatalogDefaults
 import bo.com.fdx.mindfulnesslocal.domain.usecase.ObservationConceptualCategory
+import bo.com.fdx.mindfulnesslocal.feature.habits.GratitudeCapsuleCard
+import bo.com.fdx.mindfulnesslocal.feature.habits.HabitJourneyPulseSection
+import bo.com.fdx.mindfulnesslocal.feature.habits.HabitUiState
+import bo.com.fdx.mindfulnesslocal.feature.habits.PersonalDiscoveryHighlightBanner
+import bo.com.fdx.mindfulnesslocal.feature.habits.SessionCelebrationCard
 import bo.com.fdx.mindfulnesslocal.feature.sessiondetail.SessionAssessmentField
 import bo.com.fdx.mindfulnesslocal.feature.share.ApkShareHelper
 import bo.com.fdx.mindfulnesslocal.feature.share.ApkSharePreparationResult
@@ -150,6 +155,9 @@ fun ManualSessionRoute(
     onBackupClicked: () -> Unit = {},
     presentationMode: ManualSessionPresentationMode = ManualSessionPresentationMode.FULL,
     syncStatus: SyncStatusSnapshot? = null,
+    habitState: HabitUiState = HabitUiState(isLoading = false),
+    onDismissHabitCelebration: () -> Unit = {},
+    onOpenGoalSettings: () -> Unit = {},
     onOpenRegisterSession: () -> Unit = {},
     onOpenSyncSettings: () -> Unit = {},
     onNavigateBack: () -> Unit = {},
@@ -262,6 +270,9 @@ fun ManualSessionRoute(
         onSaveTechniqueEditor = techniqueCatalogViewModel::onSaveEditor,
         presentationMode = presentationMode,
         syncStatus = syncStatus,
+        habitState = habitState,
+        onDismissHabitCelebration = onDismissHabitCelebration,
+        onOpenGoalSettings = onOpenGoalSettings,
         onOpenRegisterSession = onOpenRegisterSession,
         onOpenSyncSettings = onOpenSyncSettings,
         onNavigateBack = {
@@ -363,6 +374,9 @@ fun ManualSessionScreen(
     onSaveTechniqueEditor: () -> Unit,
     presentationMode: ManualSessionPresentationMode = ManualSessionPresentationMode.FULL,
     syncStatus: SyncStatusSnapshot? = null,
+    habitState: HabitUiState = HabitUiState(isLoading = false),
+    onDismissHabitCelebration: () -> Unit = {},
+    onOpenGoalSettings: () -> Unit = {},
     onOpenRegisterSession: () -> Unit = {},
     onOpenSyncSettings: () -> Unit = {},
     onNavigateBack: () -> Unit = {},
@@ -531,6 +545,10 @@ fun ManualSessionScreen(
                     showHomeCards = presentationMode != ManualSessionPresentationMode.REGISTER_ONLY,
                     showRegistrationForm = presentationMode != ManualSessionPresentationMode.HOME_ONLY,
                     showHomePrimaryRegisterCta = presentationMode == ManualSessionPresentationMode.HOME_ONLY,
+                    habitState = habitState,
+                    onDismissHabitCelebration = onDismissHabitCelebration,
+                    onOpenInsights = onInsightsClicked,
+                    onOpenGoalSettings = onOpenGoalSettings,
                     onOpenRegisterSession = onOpenRegisterSession,
                 )
             }
@@ -865,6 +883,10 @@ private fun ManualSessionForm(
     showHomeCards: Boolean = true,
     showRegistrationForm: Boolean = true,
     showHomePrimaryRegisterCta: Boolean = false,
+    habitState: HabitUiState = HabitUiState(isLoading = false),
+    onDismissHabitCelebration: () -> Unit = {},
+    onOpenInsights: () -> Unit = {},
+    onOpenGoalSettings: () -> Unit = {},
     onOpenRegisterSession: () -> Unit = {},
 ) {
     val prefersReducedMotion = rememberPrefersReducedMotion()
@@ -939,6 +961,11 @@ private fun ManualSessionForm(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (showHomeCards) {
+            SessionCelebrationCard(
+                celebration = habitState.celebration,
+                onDismiss = onDismissHabitCelebration,
+            )
+
             val showWelcome = !state.adaptivePreferences.dismissedWelcome &&
                 state.practicePulse.totalActiveSessions == 0 &&
                 !state.isLoading
@@ -977,6 +1004,14 @@ private fun ManualSessionForm(
                         }
                     },
                 )
+
+                habitState.snapshot?.let { snapshot ->
+                    HabitJourneyPulseSection(
+                        snapshot = snapshot,
+                        onOpenInsights = onOpenInsights,
+                        onOpenGoalSettings = onOpenGoalSettings,
+                    )
+                }
             }
 
             if (showHomePrimaryRegisterCta) {
@@ -1053,6 +1088,22 @@ private fun ManualSessionForm(
                     },
                     onViewSummary = onViewDraftSummaryClicked,
                     onDiscard = onRequestDiscardDraftClicked,
+                )
+            }
+
+            if (habitState.preferences.showGratitudeCapsuleOnHome) {
+                habitState.snapshot?.gratitudeCapsule?.let { capsule ->
+                    GratitudeCapsuleCard(
+                        capsule = capsule,
+                        onOpenSession = onOpenSessionDetailClicked,
+                    )
+                }
+            }
+
+            habitState.snapshot?.whatWorksBest?.firstOrNull()?.let { topInsight ->
+                PersonalDiscoveryHighlightBanner(
+                    insight = topInsight,
+                    onOpenInsights = onOpenInsights,
                 )
             }
         }

@@ -10,6 +10,7 @@ Visible label: `Ancla`
 
 - `android.permission.INTERNET`: declared strictly for user-authenticated HTTPS/WSS sync against the user's Supabase project (`supabase.co`) when configured and signed in.
 - `android.permission.ACCESS_NETWORK_STATE`: declared so `:core:sync` and WorkManager can enforce the user-controlled **"Solo sincronizar con Wi-Fi"** policy (`SyncNetworkPolicy.WIFI_ONLY`) and pause mobile sync when desired.
+- `android.permission.POST_NOTIFICATIONS`: declared for optional opt-in local daily gentle habit reminders on Android 13+ (`API 33+`), requested interactively only when the user enables the daily reminder switch in `Ajustes` (`dailyReminderEnabled = false` by default).
 - No `MANAGE_EXTERNAL_STORAGE`.
 - No accessibility, overlay, notification-listener, VPN, device-admin, package install, package uninstall, global package query, log-reading, or cross-app management permissions.
 - AndroidX Core contributes:
@@ -125,3 +126,8 @@ Source re-inspected: `app/build/intermediates/merged_manifests/debug/processDebu
 - AndroidX WorkManager contributes `InitializationProvider` metadata, package-private scheduling services and receivers, and its standard `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`, and `FOREGROUND_SERVICE` permissions. No Ancla-defined receiver, alarm, foreground service, custom BackupAgent, or new provider was added.
 - No `INTERNET`, storage, shared UID, generic authority, account, analytics, or cross-app management capability was introduced.
 - The continuity preference file, private cache archives, staging databases, logs, and SAF metadata are not in the Android backup allowlist. Only `database/ancla.db` is included.
+
+## Stage Habits, Value & Opt-In Local Reminders Confirmation
+
+- Added `<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />` solely for optional local WorkManager habit reminders (`AnclaReminderWorker` / `ancla_daily_habit_reminder`) disabled by default (`dailyReminderEnabled = false`) and gated on runtime notification permission checks.
+- Habit preferences (`ancla_habit_preferences_v1.json`) persist strictly in `noBackupFilesDir`, isolated from `backup_rules.xml` and `ancla.db` (Schema v3 unchanged). Zero external push services, timers, analytics SDKs, or external AI endpoints were added.

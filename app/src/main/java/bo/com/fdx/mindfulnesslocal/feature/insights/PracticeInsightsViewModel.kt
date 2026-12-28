@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import bo.com.fdx.mindfulnesslocal.domain.result.DataResult
 import bo.com.fdx.mindfulnesslocal.domain.time.TimeProvider
+import bo.com.fdx.mindfulnesslocal.domain.usecase.ComputeHabitAndValueUseCase
 import bo.com.fdx.mindfulnesslocal.domain.usecase.ComputePracticeInsightsUseCase
 import bo.com.fdx.mindfulnesslocal.domain.usecase.InsightsRange
 import bo.com.fdx.mindfulnesslocal.domain.usecase.ListAssessmentsForSessionsUseCase
@@ -43,6 +44,8 @@ class PracticeInsightsViewModel(
     private val timeProvider: TimeProvider,
     private val zoneId: ZoneId,
     private val workDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val computeHabitAndValue: ComputeHabitAndValueUseCase = ComputeHabitAndValueUseCase(),
+    private val readWeeklyGoalDays: () -> Int = { ComputeHabitAndValueUseCase.DEFAULT_WEEKLY_GOAL_DAYS },
 ) : ViewModel() {
 
     private data class CachedSources(
@@ -103,8 +106,8 @@ class PracticeInsightsViewModel(
                     )
                 } else {
                     val today = timeProvider.now().atZone(zoneId).toLocalDate()
-                    val snapshot = withContext(workDispatcher) {
-                        computePracticeInsights(
+                    val (snapshot, habitSnapshot) = withContext(workDispatcher) {
+                        val insights = computePracticeInsights(
                             sessions = sources.sessions,
                             assessmentsBySession = sources.assessmentsBySession,
                             observationsBySession = sources.observationsBySession,
@@ -112,11 +115,21 @@ class PracticeInsightsViewModel(
                             today = today,
                             range = range,
                         )
+                        val habits = computeHabitAndValue(
+                            sessions = sources.sessions,
+                            assessmentsBySession = sources.assessmentsBySession,
+                            catalogItems = sources.catalogItems,
+                            today = today,
+                            zoneId = zoneId,
+                            weeklyGoalDays = readWeeklyGoalDays(),
+                        )
+                        insights to habits
                     }
                     PracticeInsightsUiState(
                         isLoading = false,
                         selectedRange = range,
                         snapshot = snapshot,
+                        habitSnapshot = habitSnapshot,
                         loadError = null,
                     )
                 }
@@ -148,6 +161,8 @@ class PracticeInsightsViewModelFactory(
     private val timeProvider: TimeProvider,
     private val zoneId: ZoneId,
     private val workDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val computeHabitAndValue: ComputeHabitAndValueUseCase = ComputeHabitAndValueUseCase(),
+    private val readWeeklyGoalDays: () -> Int = { ComputeHabitAndValueUseCase.DEFAULT_WEEKLY_GOAL_DAYS },
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -164,6 +179,8 @@ class PracticeInsightsViewModelFactory(
             timeProvider = timeProvider,
             zoneId = zoneId,
             workDispatcher = workDispatcher,
+            computeHabitAndValue = computeHabitAndValue,
+            readWeeklyGoalDays = readWeeklyGoalDays,
         ) as T
     }
 }

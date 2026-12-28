@@ -1,14 +1,14 @@
 # Diagrama Vivo del Sistema (Living System Diagram)
 
-> **Última actualización:** Cierre de Etapa Sync + Rediseño UX-10 + Contexto Multi-ADE In-App  
+> **Última actualización:** Etapa Hábitos Serenos, Escudos de Pausa e Inteligencia Local (sobre Room v3 + UX-10)
 > **Regla:** Este archivo debe actualizarse en cada hito para reflejar módulos reales, esquema Room, flujo de sincronización, navegación y estado de avance.
 
 ## 1. Arquitectura Modular y Fronteras Limpias
 
 ```mermaid
 flowchart LR
-    UI["app (UX-10 NavBar, RegisterSession, Settings+Sync, ProjectContext, ViewModels)"]
-    DOM["core:domain (Pure Kotlin: UseCases, Repository Contracts, SyncRepository)"]
+    UI["app (UX-10 NavBar, HabitPulse/Heatmap/Gratitude, RegisterSession, Settings+Sync+Reminders, ProjectContext)"]
+    DOM["core:domain (Pure Kotlin: UseCases, ComputeHabitAndValueUseCase, Repository Contracts, SyncRepository)"]
     MOD["core:model (Pure Kotlin: Data Contract 1.0.0, UUIDs, JSON/JSONL)"]
     DATA["core:data (Room Repositories, SyncMutationRecorder, Backup & Import DataSources)"]
     DB["core:database (AnclaDatabase Room v3, SyncDao, MIGRATION_1_2, MIGRATION_2_3)"]
@@ -68,10 +68,10 @@ sequenceDiagram
 flowchart TD
     GATE["ContinuityGate (Recuperación segura / Primera apertura)"] --> ROOT["AnclaRootScaffold (NavigationBar)"]
 
-    ROOT --> HOME["Tab 1: Inicio (Pulso semanal, Estado Sync, CTA + Registrar, Sesiones recientes)"]
+    ROOT --> HOME["Tab 1: Inicio (Celebración, Racha + Escudos de Pausa, Meta/Reto semanal, Cápsula de gratitud, Descubrimiento, CTA + Registrar)"]
     ROOT --> HIST["Tab 2: Historial (Búsqueda, Filtros por origen/técnica/fecha)"]
-    ROOT --> INS["Tab 3: Análisis (Canvas semanal, Técnicas, Auditoría D5/D6)"]
-    ROOT --> SET["Tab 4: Ajustes (Cuenta/Sync Supabase, Wi-Fi Toggle, Preferencias, Backups, Contexto Dev, Compartir APK)"]
+    ROOT --> INS["Tab 3: Análisis (Evolución mensual/Niveles, Mapa 16 sem Canvas, Qué funciona mejor, Auditoría D5/D6)"]
+    ROOT --> SET["Tab 4: Ajustes (Cuenta/Sync Supabase, Metas + Recordatorios WorkManager opt-in, Backups, Contexto Dev, Compartir APK)"]
 
     HOME -->|"+ Registrar sesión / 5 min / Borrador"| REG["RegisterSessionScreen (Rápido / Detallado, D6, Post-Save D5)"]
     HOME -->|"Tap sesión"| DET["SessionDetailScreen (Edición, Reflexión, Evaluaciones D5, Papelera)"]
@@ -94,4 +94,5 @@ flowchart LR
     S3 --> S4["Paso 3: Rediseño UX-10 + NavigationBar ✅ Completado"]
     S4 --> S5["Paso 4: Vista In-App ProjectContextScreen ✅ Completado"]
     S5 --> S6["Paso 5: Validación Emulador + Push GitHub ✅ Validado"]
+    S6 --> S7["Paso 6: Racha + Escudos, Heatmap, Qué funciona mejor & Recordatorios Opt-In ✅ Validado"]
 ```

@@ -6,6 +6,7 @@ import bo.com.fdx.mindfulnesslocal.domain.repository.TagRepository
 import bo.com.fdx.mindfulnesslocal.domain.time.TimeProvider
 import bo.com.fdx.mindfulnesslocal.domain.usecase.AddObservationUseCase
 import bo.com.fdx.mindfulnesslocal.domain.usecase.AttachTagUseCase
+import bo.com.fdx.mindfulnesslocal.domain.usecase.ComputeHabitAndValueUseCase
 import bo.com.fdx.mindfulnesslocal.domain.usecase.ComputePracticeInsightsUseCase
 import bo.com.fdx.mindfulnesslocal.domain.usecase.CreateSessionUseCase
 import bo.com.fdx.mindfulnesslocal.domain.usecase.CreateTechniqueUseCase
@@ -50,6 +51,7 @@ class AnclaUseCases(
     val listObservationsForSessions = ListObservationsForSessionsUseCase(meditationRepository)
     val listAssessmentsForSessions = ListAssessmentsForSessionsUseCase(meditationRepository)
     val computePracticeInsights = ComputePracticeInsightsUseCase()
+    val computeHabitAndValue = ComputeHabitAndValueUseCase()
     val createSession = CreateSessionUseCase(meditationRepository)
     val updateSession = UpdateSessionUseCase(meditationRepository)
     val moveSessionToTrash = MoveSessionToTrashUseCase(meditationRepository, timeProvider)

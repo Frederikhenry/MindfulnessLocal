@@ -55,6 +55,9 @@ import bo.com.fdx.mindfulnesslocal.domain.usecase.ObservationInsightStat
 import bo.com.fdx.mindfulnesslocal.domain.usecase.PracticeInsightsSnapshot
 import bo.com.fdx.mindfulnesslocal.domain.usecase.TechniqueInsightStat
 import bo.com.fdx.mindfulnesslocal.domain.usecase.WeeklyPracticeBucket
+import bo.com.fdx.mindfulnesslocal.feature.habits.HabitHeatmapCanvasCard
+import bo.com.fdx.mindfulnesslocal.feature.habits.MonthlyEvolutionAndLevelsSection
+import bo.com.fdx.mindfulnesslocal.feature.habits.WhatWorksBestSection
 import bo.com.fdx.mindfulnesslocal.feature.manualsession.ContextualHelpButton
 import bo.com.fdx.mindfulnesslocal.feature.manualsession.ContextualHelpSheet
 import bo.com.fdx.mindfulnesslocal.feature.manualsession.ContextualHelpTopic
@@ -189,6 +192,18 @@ fun PracticeInsightsScreen(
 
                 state.snapshot != null -> {
                     val snapshot = state.snapshot
+                    state.habitSnapshot?.let { habit ->
+                        item {
+                            MonthlyEvolutionAndLevelsSection(snapshot = habit)
+                        }
+                        item {
+                            HabitHeatmapCanvasCard(snapshot = habit)
+                        }
+                        item {
+                            WhatWorksBestSection(snapshot = habit)
+                        }
+                    }
+
                     item {
                         KpiOverviewCard(snapshot = snapshot)
                     }

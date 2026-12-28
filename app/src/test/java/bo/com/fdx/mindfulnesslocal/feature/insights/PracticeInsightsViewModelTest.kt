@@ -146,8 +146,10 @@ class PracticeInsightsViewModelTest {
             assertFalse(state30.isLoading)
             assertNull(state30.loadError)
             assertNotNull(state30.snapshot)
+            assertNotNull(state30.habitSnapshot)
             assertEquals(1, state30.snapshot?.totalSessionsInRange)
             assertEquals(1, state30.snapshot?.pairedSessionsAnyMetric)
+            assertEquals(2, state30.habitSnapshot?.monthlyEvolution?.lifetimeSessions)
 
             vm.onRangeSelected(InsightsRange.ALL)
             advanceUntilIdle()

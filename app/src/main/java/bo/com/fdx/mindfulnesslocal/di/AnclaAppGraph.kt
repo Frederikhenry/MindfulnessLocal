@@ -11,7 +11,10 @@ import bo.com.fdx.mindfulnesslocal.domain.AnclaUseCases
 import bo.com.fdx.mindfulnesslocal.domain.sync.SyncRepository
 import bo.com.fdx.mindfulnesslocal.domain.time.SystemTimeProvider
 import bo.com.fdx.mindfulnesslocal.domain.time.TimeProvider
+import bo.com.fdx.mindfulnesslocal.domain.usecase.ComputeHabitAndValueUseCase
 import bo.com.fdx.mindfulnesslocal.domain.usecase.HistorySourceFilter
+import bo.com.fdx.mindfulnesslocal.domain.usecase.ObserveActiveSessionsUseCase
+import bo.com.fdx.mindfulnesslocal.domain.usecase.ObserveAllTechniquesUseCase
 import bo.com.fdx.mindfulnesslocal.sync.AnclaSyncManager
 import bo.com.fdx.mindfulnesslocal.sync.AndroidKeystoreAuthSessionStore
 import bo.com.fdx.mindfulnesslocal.sync.AndroidSyncConnectivityMonitor
@@ -43,6 +46,11 @@ import bo.com.fdx.mindfulnesslocal.feature.manualsession.ManualSessionViewModelF
 import bo.com.fdx.mindfulnesslocal.feature.manualsession.TechniqueCatalogViewModelFactory
 import bo.com.fdx.mindfulnesslocal.feature.manualsession.UuidGenerator
 import bo.com.fdx.mindfulnesslocal.feature.context.ProjectContextViewModelFactory
+import bo.com.fdx.mindfulnesslocal.feature.habits.AnclaReminderScheduler
+import bo.com.fdx.mindfulnesslocal.feature.habits.AtomicFileHabitPreferencesStore
+import bo.com.fdx.mindfulnesslocal.feature.habits.HabitPreferencesStore
+import bo.com.fdx.mindfulnesslocal.feature.habits.HabitViewModelFactory
+import bo.com.fdx.mindfulnesslocal.feature.habits.WorkManagerAnclaReminderScheduler
 import bo.com.fdx.mindfulnesslocal.feature.sessiondetail.SessionDetailViewModelFactory
 import bo.com.fdx.mindfulnesslocal.feature.sync.SyncAccountViewModelFactory
 import bo.com.fdx.mindfulnesslocal.feature.trash.TrashViewModelFactory
@@ -58,6 +66,8 @@ class AnclaAppGraph(
     private val continuityStateStore: ContinuityStateStore by lazy { ContinuityStateStore(applicationContext) }
     private val manualSessionDraftStore: ManualSessionDraftStore by lazy { AtomicFileManualSessionDraftStore(applicationContext) }
     private val adaptiveUxPreferencesStore: AdaptiveUxPreferencesStore by lazy { AtomicFileAdaptiveUxPreferencesStore(applicationContext) }
+    private val habitPreferencesStore: HabitPreferencesStore by lazy { AtomicFileHabitPreferencesStore(applicationContext) }
+    private val habitReminderScheduler: AnclaReminderScheduler by lazy { WorkManagerAnclaReminderScheduler(applicationContext) }
     private val continuityWorkScheduler: ContinuityWorkScheduler by lazy { WorkManagerContinuityWorkScheduler(applicationContext) }
     private val continuityOperationCoordinator: ContinuityOperationCoordinator by lazy { ContinuityOperationCoordinator() }
 
@@ -191,6 +201,21 @@ class AnclaAppGraph(
             timeProvider = timeProvider,
             zoneId = zoneId,
             workDispatcher = Dispatchers.IO,
+            computeHabitAndValue = useCases.computeHabitAndValue,
+            readWeeklyGoalDays = { habitPreferencesStore.read().weeklyGoalDays },
+        )
+
+    fun habitViewModelFactory(): HabitViewModelFactory =
+        HabitViewModelFactory(
+            observeActiveSessions = useCases.observeActiveSessions,
+            observeAllTechniques = useCases.observeAllTechniques,
+            listAssessmentsForSessions = useCases.listAssessmentsForSessions,
+            computeHabitAndValue = useCases.computeHabitAndValue,
+            preferencesStore = habitPreferencesStore,
+            reminderScheduler = habitReminderScheduler,
+            timeProvider = timeProvider,
+            zoneId = zoneId,
+            workDispatcher = Dispatchers.IO,
         )
 
     fun legacyImportViewModelFactory(): LegacyImportViewModelFactory =
@@ -274,4 +299,16 @@ class AnclaAppGraph(
         continuityStateStore = continuityStateStore,
         workDispatcher = Dispatchers.IO,
     )
+
+    fun habitPreferencesStore(): HabitPreferencesStore = habitPreferencesStore
+
+    fun observeActiveSessions(): ObserveActiveSessionsUseCase = useCases.observeActiveSessions
+
+    fun observeAllTechniques(): ObserveAllTechniquesUseCase = useCases.observeAllTechniques
+
+    fun computeHabitAndValue(): ComputeHabitAndValueUseCase = useCases.computeHabitAndValue
+
+    fun timeProvider(): TimeProvider = timeProvider
+
+    fun zoneId(): ZoneId = zoneId
 }

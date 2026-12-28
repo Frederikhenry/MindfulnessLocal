@@ -193,6 +193,13 @@ class ProjectContextViewModel(
                 detail = "ContextualHelpAndThemeTest valida >= 4.5:1 claro/oscuro y ImeAction.Default evita envíos por dictado.",
                 preventionRule = "Ejecutar pruebas de contraste y ergonomía tras cada cambio de UI.",
             ),
+            ContextLedgerItem(
+                id = "win-habits-calm-loop",
+                isWin = true,
+                title = "Acierto: Racha serena, Escudos e Inteligencia local",
+                detail = "ComputeHabitAndValueUseCase calcula rachas, Escudos de Pausa (cada 5 días), mapa 16 semanas, Camino de Ancla, Qué funciona mejor y Cápsula de gratitud sin tocar Room v3 ni Postgres.",
+                preventionRule = "Mantener cálculos deterministas en :core:domain y preferencias/recordatorios en noBackupFilesDir + WorkManager.",
+            ),
         )
 
         val DEFAULT_ADE_CHECKLIST: List<String> = listOf(

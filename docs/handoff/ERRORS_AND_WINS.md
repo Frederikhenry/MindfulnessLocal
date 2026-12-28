@@ -70,3 +70,7 @@ Este documento conserva la memoria técnica verificada de **MindfulnessLocal / A
 ### 6. Rediseño UX-10 modular manteniendo compatibilidad D1–D9 y modo `REGISTER_ONLY`
 - **Acierto:** Introducir `ManualSessionPresentationMode` (`FULL`, `HOME_ONLY`, `REGISTER_ONLY`) en lugar de duplicar validaciones complejas, junto con barra inferior de 4 pestañas (`Inicio`, `Historial`, `Análisis`, `Ajustes`) y vista `ProjectContextScreen` integrada.
 - **Beneficio directo:** Retorno automático al guardar hacia Inicio con tarjeta post-guardado D5 inmediata, interfaz mucho más limpia y cero regresiones en accesibilidad o reglas de dominio.
+
+### 7. Hábitos estilo Duolingo-Calm e Inteligencia Local sin tocar el esquema Room v3 ni Postgres
+- **Acierto:** Implementar `ComputeHabitAndValueUseCase` en `:core:domain` puro para calcular rachas diarias, **Escudos de Pausa automáticos** (`1` cada `5` días, máx `2`, sin quemar escudos en el día en curso), meta semanal flexible (`3..7` días), retos semanales suaves, 7 niveles de **Camino de Ancla**, mapa Canvas de 16 semanas, ranking pareado D5 **"Qué te funciona mejor"**, **Cápsula de gratitud y calma** y evolución mensual directamente desde entidades ya sincronizadas.
+- **Beneficio directo:** Ambos dispositivos sincronizados reflejan exactamente la misma racha, escudos, nivel y descubrimientos sin migración de BD ni riesgo para `ancla.db`, mientras las preferencias y recordatorios WorkManager (`dailyReminderEnabled = false` por defecto) viven aislados en `noBackupFilesDir`.

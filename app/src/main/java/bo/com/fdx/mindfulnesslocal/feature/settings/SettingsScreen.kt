@@ -40,6 +40,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import bo.com.fdx.mindfulnesslocal.R
+import bo.com.fdx.mindfulnesslocal.feature.habits.HabitGoalsAndRemindersCard
+import bo.com.fdx.mindfulnesslocal.feature.habits.HabitUiState
+import bo.com.fdx.mindfulnesslocal.feature.habits.HabitViewModel
 import bo.com.fdx.mindfulnesslocal.feature.manualsession.CustomizeRegistrationDialog
 import bo.com.fdx.mindfulnesslocal.feature.manualsession.ManualSessionUiState
 import bo.com.fdx.mindfulnesslocal.feature.manualsession.ManualSessionViewModel
@@ -68,16 +71,29 @@ fun SettingsRoute(
     onOpenImportHistory: () -> Unit,
     onOpenProjectContext: () -> Unit,
     modifier: Modifier = Modifier,
+    habitViewModel: HabitViewModel? = null,
 ) {
     val syncState by syncViewModel.uiState.collectAsStateWithLifecycle()
     val manualState by manualSessionViewModel.uiState.collectAsStateWithLifecycle()
     val catalogState by techniqueCatalogViewModel.uiState.collectAsStateWithLifecycle()
+    val habitState = if (habitViewModel != null) {
+        habitViewModel.uiState.collectAsStateWithLifecycle().value
+    } else {
+        HabitUiState(isLoading = false)
+    }
 
     SettingsScreen(
         syncState = syncState,
         manualState = manualState,
         catalogState = catalogState,
         autoBackupEnabled = autoBackupEnabled,
+        habitState = habitState,
+        onWeeklyGoalSelected = { days -> habitViewModel?.onWeeklyGoalSelected(days) },
+        onDailyReminderToggled = { enabled -> habitViewModel?.onDailyReminderToggled(enabled) },
+        onReminderTimeChanged = { hour, minute -> habitViewModel?.onReminderTimeChanged(hour, minute) },
+        onStreakAtRiskReminderToggled = { enabled -> habitViewModel?.onStreakAtRiskReminderToggled(enabled) },
+        onShowGratitudeCapsuleChanged = { enabled -> habitViewModel?.onShowGratitudeCapsuleChanged(enabled) },
+        onDismissHabitFeedback = { habitViewModel?.dismissReminderFeedback() },
         onEmailChanged = syncViewModel::onEmailChanged,
         onPasswordChanged = syncViewModel::onPasswordChanged,
         onAuthModeSelected = syncViewModel::onModeSelected,
@@ -154,6 +170,13 @@ fun SettingsScreen(
     onOpenImportHistory: () -> Unit,
     onOpenProjectContext: () -> Unit,
     modifier: Modifier = Modifier,
+    habitState: HabitUiState = HabitUiState(isLoading = false),
+    onWeeklyGoalSelected: (Int) -> Unit = {},
+    onDailyReminderToggled: (Boolean) -> Unit = {},
+    onReminderTimeChanged: (Int, Int) -> Unit = { _, _ -> },
+    onStreakAtRiskReminderToggled: (Boolean) -> Unit = {},
+    onShowGratitudeCapsuleChanged: (Boolean) -> Unit = {},
+    onDismissHabitFeedback: () -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -211,6 +234,16 @@ fun SettingsScreen(
                 onSyncNowClicked = onSyncNowClicked,
                 onSignOutClicked = onSignOutClicked,
                 onDismissMessages = onDismissSyncMessages,
+            )
+
+            HabitGoalsAndRemindersCard(
+                habitState = habitState,
+                onWeeklyGoalSelected = onWeeklyGoalSelected,
+                onDailyReminderToggled = onDailyReminderToggled,
+                onReminderTimeChanged = onReminderTimeChanged,
+                onStreakAtRiskReminderToggled = onStreakAtRiskReminderToggled,
+                onShowGratitudeCapsuleChanged = onShowGratitudeCapsuleChanged,
+                onDismissFeedback = onDismissHabitFeedback,
             )
 
             ElevatedCard(modifier = Modifier.fillMaxWidth()) {

@@ -41,6 +41,7 @@ import bo.com.fdx.mindfulnesslocal.feature.continuity.ContinuityLoadingScreen
 import bo.com.fdx.mindfulnesslocal.feature.continuity.ContinuityRecoveryGateScreen
 import bo.com.fdx.mindfulnesslocal.feature.continuity.ContinuityRoute
 import bo.com.fdx.mindfulnesslocal.feature.continuity.ContinuityViewModel
+import bo.com.fdx.mindfulnesslocal.feature.habits.HabitViewModel
 import bo.com.fdx.mindfulnesslocal.feature.history.SessionHistoryRoute
 import bo.com.fdx.mindfulnesslocal.feature.history.SessionHistoryViewModel
 import bo.com.fdx.mindfulnesslocal.feature.insights.PracticeInsightsRoute
@@ -143,6 +144,11 @@ fun AnclaNavHost(appGraph: AnclaAppGraph) {
                 key = "technique-catalog-shared",
                 factory = appGraph.techniqueCatalogViewModelFactory(),
             )
+            val habitViewModel: HabitViewModel = viewModel(
+                key = "habit-shared",
+                factory = appGraph.habitViewModelFactory(),
+            )
+            val habitState by habitViewModel.uiState.collectAsStateWithLifecycle()
 
             val showBottomBar = destination is AnclaDestination.Home ||
                 destination is AnclaDestination.History ||
@@ -208,6 +214,11 @@ fun AnclaNavHost(appGraph: AnclaAppGraph) {
                                 },
                                 presentationMode = ManualSessionPresentationMode.HOME_ONLY,
                                 syncStatus = syncState.status,
+                                habitState = habitState,
+                                onDismissHabitCelebration = habitViewModel::dismissCelebration,
+                                onOpenGoalSettings = {
+                                    destination = AnclaDestination.Settings
+                                },
                                 onOpenRegisterSession = {
                                     destination = AnclaDestination.RegisterSession
                                 },
@@ -330,6 +341,7 @@ fun AnclaNavHost(appGraph: AnclaAppGraph) {
                                 onOpenProtection = { destination = AnclaDestination.Protection() },
                                 onOpenImportHistory = { destination = AnclaDestination.ImportHistory },
                                 onOpenProjectContext = { destination = AnclaDestination.ProjectContext },
+                                habitViewModel = habitViewModel,
                             )
                         }
 
