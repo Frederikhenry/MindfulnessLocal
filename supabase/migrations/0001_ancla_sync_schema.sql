@@ -4,9 +4,11 @@
 create or replace function public.ancla_touch_server_updated_at()
 returns trigger
 language plpgsql
+security invoker
+set search_path = ''
 as $$
 begin
-    new.server_updated_at = timezone('utc', now());
+    new.server_updated_at = pg_catalog.timezone('utc', pg_catalog.now());
     return new;
 end;
 $$;
@@ -23,7 +25,7 @@ create table if not exists public.catalog_items (
     sort_order integer not null default 0,
     created_at timestamptz not null,
     updated_at timestamptz not null,
-    server_updated_at timestamptz not null default timezone('utc', now()),
+    server_updated_at timestamptz not null default pg_catalog.timezone('utc', pg_catalog.now()),
     primary key (user_id, id),
     unique (user_id, category, canonical_key)
 );
@@ -35,7 +37,7 @@ create table if not exists public.tags (
     display_name text not null,
     created_at timestamptz not null,
     updated_at timestamptz not null,
-    server_updated_at timestamptz not null default timezone('utc', now()),
+    server_updated_at timestamptz not null default pg_catalog.timezone('utc', pg_catalog.now()),
     primary key (user_id, id),
     unique (user_id, normalized_name)
 );
@@ -60,7 +62,7 @@ create table if not exists public.meditation_sessions (
     updated_at timestamptz not null,
     deleted_at timestamptz null,
     schema_version text not null,
-    server_updated_at timestamptz not null default timezone('utc', now()),
+    server_updated_at timestamptz not null default pg_catalog.timezone('utc', pg_catalog.now()),
     primary key (user_id, id),
     foreign key (user_id, technique_id) references public.catalog_items(user_id, id) on delete set null
 );
@@ -79,7 +81,7 @@ create table if not exists public.session_assessments (
     scale_version integer not null,
     created_at timestamptz not null,
     updated_at timestamptz not null,
-    server_updated_at timestamptz not null default timezone('utc', now()),
+    server_updated_at timestamptz not null default pg_catalog.timezone('utc', pg_catalog.now()),
     primary key (user_id, id),
     unique (user_id, session_id, moment),
     foreign key (user_id, session_id) references public.meditation_sessions(user_id, id) on delete cascade
@@ -96,7 +98,7 @@ create table if not exists public.session_observations (
     intensity integer null check (intensity is null or (intensity >= 0 and intensity <= 10)),
     source text not null,
     created_at timestamptz not null,
-    server_updated_at timestamptz not null default timezone('utc', now()),
+    server_updated_at timestamptz not null default pg_catalog.timezone('utc', pg_catalog.now()),
     primary key (user_id, id),
     foreign key (user_id, session_id) references public.meditation_sessions(user_id, id) on delete cascade,
     foreign key (user_id, catalog_item_id) references public.catalog_items(user_id, id) on delete set null
@@ -107,7 +109,7 @@ create table if not exists public.session_tags (
     session_id text not null,
     tag_id text not null,
     created_at timestamptz not null,
-    server_updated_at timestamptz not null default timezone('utc', now()),
+    server_updated_at timestamptz not null default pg_catalog.timezone('utc', pg_catalog.now()),
     primary key (user_id, session_id, tag_id),
     foreign key (user_id, session_id) references public.meditation_sessions(user_id, id) on delete cascade,
     foreign key (user_id, tag_id) references public.tags(user_id, id) on delete cascade
@@ -119,18 +121,22 @@ create table if not exists public.sync_tombstones (
     entity_table text not null,
     record_id text not null,
     deleted_at timestamptz not null,
-    server_updated_at timestamptz not null default timezone('utc', now()),
+    server_updated_at timestamptz not null default pg_catalog.timezone('utc', pg_catalog.now()),
     primary key (user_id, id),
     unique (user_id, entity_table, record_id)
 );
 
--- Indexes for incremental cursor sync
+-- Indexes for incremental cursor sync & foreign key lookups
 create index if not exists idx_catalog_items_sync on public.catalog_items (user_id, server_updated_at);
 create index if not exists idx_tags_sync on public.tags (user_id, server_updated_at);
 create index if not exists idx_meditation_sessions_sync on public.meditation_sessions (user_id, server_updated_at);
+create index if not exists idx_meditation_sessions_technique on public.meditation_sessions (user_id, technique_id) where technique_id is not null;
 create index if not exists idx_session_assessments_sync on public.session_assessments (user_id, server_updated_at);
 create index if not exists idx_session_observations_sync on public.session_observations (user_id, server_updated_at);
+create index if not exists idx_session_observations_session on public.session_observations (user_id, session_id);
+create index if not exists idx_session_observations_catalog on public.session_observations (user_id, catalog_item_id) where catalog_item_id is not null;
 create index if not exists idx_session_tags_sync on public.session_tags (user_id, server_updated_at);
+create index if not exists idx_session_tags_tag on public.session_tags (user_id, tag_id);
 create index if not exists idx_sync_tombstones_sync on public.sync_tombstones (user_id, server_updated_at);
 
 -- Server timestamp triggers
@@ -162,7 +168,10 @@ drop trigger if exists trg_sync_tombstones_touch on public.sync_tombstones;
 create trigger trg_sync_tombstones_touch before insert or update on public.sync_tombstones
 for each row execute function public.ancla_touch_server_updated_at();
 
--- Strict Row Level Security (only authenticated owner can read/write own records)
+-- Strict least-privilege table grants & Row Level Security (only authenticated owner can read/write own records)
+revoke all on public.catalog_items, public.tags, public.meditation_sessions, public.session_assessments, public.session_observations, public.session_tags, public.sync_tombstones from anon;
+grant select, insert, update, delete on public.catalog_items, public.tags, public.meditation_sessions, public.session_assessments, public.session_observations, public.session_tags, public.sync_tombstones to authenticated;
+
 alter table public.catalog_items enable row level security;
 alter table public.tags enable row level security;
 alter table public.meditation_sessions enable row level security;
@@ -174,44 +183,44 @@ alter table public.sync_tombstones enable row level security;
 drop policy if exists ancla_owner_catalog_items on public.catalog_items;
 create policy ancla_owner_catalog_items on public.catalog_items
 for all to authenticated
-using (auth.uid() = user_id)
-with check (auth.uid() = user_id);
+using ((select auth.uid()) = user_id)
+with check ((select auth.uid()) = user_id);
 
 drop policy if exists ancla_owner_tags on public.tags;
 create policy ancla_owner_tags on public.tags
 for all to authenticated
-using (auth.uid() = user_id)
-with check (auth.uid() = user_id);
+using ((select auth.uid()) = user_id)
+with check ((select auth.uid()) = user_id);
 
 drop policy if exists ancla_owner_meditation_sessions on public.meditation_sessions;
 create policy ancla_owner_meditation_sessions on public.meditation_sessions
 for all to authenticated
-using (auth.uid() = user_id)
-with check (auth.uid() = user_id);
+using ((select auth.uid()) = user_id)
+with check ((select auth.uid()) = user_id);
 
 drop policy if exists ancla_owner_session_assessments on public.session_assessments;
 create policy ancla_owner_session_assessments on public.session_assessments
 for all to authenticated
-using (auth.uid() = user_id)
-with check (auth.uid() = user_id);
+using ((select auth.uid()) = user_id)
+with check ((select auth.uid()) = user_id);
 
 drop policy if exists ancla_owner_session_observations on public.session_observations;
 create policy ancla_owner_session_observations on public.session_observations
 for all to authenticated
-using (auth.uid() = user_id)
-with check (auth.uid() = user_id);
+using ((select auth.uid()) = user_id)
+with check ((select auth.uid()) = user_id);
 
 drop policy if exists ancla_owner_session_tags on public.session_tags;
 create policy ancla_owner_session_tags on public.session_tags
 for all to authenticated
-using (auth.uid() = user_id)
-with check (auth.uid() = user_id);
+using ((select auth.uid()) = user_id)
+with check ((select auth.uid()) = user_id);
 
 drop policy if exists ancla_owner_sync_tombstones on public.sync_tombstones;
 create policy ancla_owner_sync_tombstones on public.sync_tombstones
 for all to authenticated
-using (auth.uid() = user_id)
-with check (auth.uid() = user_id);
+using ((select auth.uid()) = user_id)
+with check ((select auth.uid()) = user_id);
 
 -- Realtime replication
 alter table public.catalog_items replica identity full;
