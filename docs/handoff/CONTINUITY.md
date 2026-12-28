@@ -109,4 +109,6 @@
 
 ## Siguiente tarea
 
-Reinstalar mediante `adb -s <serial> install -r app-debug.apk` en el segundo dispositivo (`TECNO_LJ6`) al reconectar Depuración Inalámbrica para igualar compilación con `SM_A235M`, y validar manualmente en la práctica diaria el flujo de Escudos de Pausa y recordatorios locales opcionales antes de planificar la siguiente iteración (por ejemplo widgets o gráficas longitudinales de progreso D5).
+Recopilar feedback real de uso cotidiano en `SM_A235M` y `TECNO_LJ6` mediante el botón flotante `Feedback` y `ancla_feedback_backlog.md`, y ejecutar la siguiente iteración **DevOps y de Escalabilidad**: hardening de compilación `release` (`R8`/`ProGuard` verificando `kotlinx-serialization` + `OkHttp` + `Room`), versionado automático (`versionCode`/`versionName`), pipeline CI ampliado (Android Lint, Python tools pytest, artefactos APK/AAB en GitHub Actions, verificación de drift SQL Supabase y paginación/resiliencia en `:core:sync` para miles de registros).
+
+> **Regla operativa permanente:** Todo cierre de hito o consulta de estado debe terminar recomendando el **siguiente prompt DevOps óptimo de escalabilidad** acorde al estado real verificado.

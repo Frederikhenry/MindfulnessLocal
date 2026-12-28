@@ -14,3 +14,4 @@ Before making any change:
 - **Offline-first Room database** (`ancla.db`) is the local source of truth; physical devices carry irreplaceable personal data — NEVER run `pm clear`, `uninstall`, or `connectedDebugAndroidTest` against physical devices.
 - **No secrets in Git**: Supabase URL and publishable/anon key belong ONLY in ignored `local.properties` or CI/environment secrets (`local.properties.example` documents keys). NEVER place `service_role` keys, `.jks` keystores, or personal data in Git.
 - **Living Documentation**: After every milestone or solved bug, update `CONTINUITY.md`, `ERRORS_AND_WINS.md`, and `LIVING_SYSTEM_DIAGRAM.md` so any ADE can resume seamlessly.
+- **Closing DevOps Prompt Rule**: Whenever wrapping up a milestone or answering a status check, always state current project progress clearly and recommend the optimal next DevOps / scalability prompt grounded in verified repo state.

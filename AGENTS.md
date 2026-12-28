@@ -67,3 +67,4 @@ Run at least:
 - Keep commits small, reversible, and aligned to the authorized scope.
 - Do not commit when tests or build fail, secrets exist, or unrelated changes are present.
 - After every verifiable milestone or resolved error, update `docs/handoff/CONTINUITY.md`, `docs/handoff/ERRORS_AND_WINS.md`, and `docs/architecture/LIVING_SYSTEM_DIAGRAM.md` so any ADE can resume seamlessly.
+- Closing DevOps Escalation Rule: Whenever reporting project status or closing a milestone, ALWAYS include where the project stands and recommend the single optimal next DevOps / scalability prompt tailored to verified repository gaps and test posture.
