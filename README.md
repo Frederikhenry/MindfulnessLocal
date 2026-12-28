@@ -8,7 +8,7 @@ For the current development baseline, validation ledger, and ADE resume protocol
 
 - **Offline-First Single Source of Truth (`ancla.db` v3):** Works 100% offline with instant reactive UI (`Flow`), atomic local draft recovery, and non-destructive Room migrations (`MIGRATION_1_2`, `MIGRATION_2_3`).
 - **Real-Time Multi-Device Sync (`:core:sync`):** Sign in with your email via Supabase Auth to synchronize sessions, techniques, observations, assessments, and tags across Android devices in real time over WebSocket + PostgREST—complete with a configurable **"Solo sincronizar con Wi-Fi"** toggle, transactional `sync_outbox` / `sync_tombstones`, Android Keystore AES-256-GCM token storage in `noBackupFilesDir`, and WorkManager deferred retry.
-- **Serene Material 3 UX-10 Interface:** 4-tab `NavigationBar` (**Inicio**, **Historial**, **Análisis**, **Ajustes**), distraction-free focused registration (`RegisterSession`), WCAG AA high-contrast tokens with geometric dual coding, and native Compose `Canvas` practice analytics.
+- **Serene Material 3 UX-10 Interface & Calm Habit Loop:** 4-tab `NavigationBar` (**Inicio**, **Historial**, **Análisis**, **Ajustes**), distraction-free focused registration (`RegisterSession`), Duolingo-calm daily streaks with automatic **Escudos de Pausa** (earned 1 per 5 practice days), flexible weekly goals (`3..7` days), **Camino de Ancla** levels & milestones, 16-week `Canvas` activity heatmap, on-device **"Qué te funciona mejor"** insights (paired Before→After D5 analytics), **Cápsula de gratitud**, and optional opt-in local daily gentle reminders (no timers, no external AI).
 - **In-App Living Context (`ProjectContextScreen`):** Built directly into **Ajustes** so any developer or AI assistant can inspect the live Compose `Canvas` system diagram, outbox/sync telemetry, curated errors/wins ledger, and 15-point Data Safety Gate inside the app itself.
 - **4-Layer Data Continuity & Zero Vendor Lock-In:** Portable unencrypted ZIP backups (JSONL + CSV, SHA-256 verified), automatic SAF folder generations (D7B), Android Auto Backup rules, and deterministic historical `.xlsx` import tooling.
 - **Strict Security Hygiene:** Zero hardcoded secrets, zero `service_role` keys, Postgres Row Level Security (`auth.uid() = user_id`), and automated repository guard tests (`RepoSecurityHygieneTest`, `AnclaDataSafetyGuardTest`).
@@ -70,7 +70,7 @@ For instrumented tests, follow the hardware and synthetic-data isolation rules i
 - Data contract version: `1.0.0`
 - App version: `0.1.0`
 - Database schema version: `3`
-- Latest validation ledger: [`docs/validation/STAGE_UX10_SYNC_VALIDATION.md`](docs/validation/STAGE_UX10_SYNC_VALIDATION.md)
+- Latest validation ledger: [`docs/validation/STAGE_HABITS_VALUE_VALIDATION.md`](docs/validation/STAGE_HABITS_VALUE_VALIDATION.md) (previo: [`STAGE_UX10_SYNC_VALIDATION.md`](docs/validation/STAGE_UX10_SYNC_VALIDATION.md))
 - Database name: `ancla.db`, stored only inside the `bo.com.fdx.mindfulnesslocal` sandbox when opened by the app.
 - Domain boundary: repository APIs expose domain models and domain aggregates, not DAO or Room entities.
 - First product flow: manual completed session registration (D1/D1-UX), initial technique catalog management, minimal session lifecycle, searchable active-session history (with manual/imported/restored origin filtering), and optional before/after detail assessments through Compose, ViewModels, domain use cases, repositories, Room, and `ancla.db`.
