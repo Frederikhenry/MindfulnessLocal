@@ -1,9 +1,13 @@
 package bo.com.fdx.mindfulnesslocal.feature.context
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,12 +43,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import bo.com.fdx.mindfulnesslocal.BuildConfig
 import bo.com.fdx.mindfulnesslocal.domain.sync.SyncConnectionState
 import bo.com.fdx.mindfulnesslocal.domain.sync.SyncNetworkPolicy
 import bo.com.fdx.mindfulnesslocal.feature.feedback.FeedbackKind
@@ -176,6 +182,8 @@ fun ProjectContextScreen(
                 when (selectedTab) {
                     0 -> LiveArchitectureTab(
                         state = state,
+                        feedbackOpenCount = feedbackState.openCount,
+                        feedbackTotalCount = feedbackState.entries.size,
                         onTriggerSyncCheck = onTriggerSyncCheck,
                     )
                     1 -> ErrorsAndWinsTab(
@@ -203,8 +211,12 @@ fun ProjectContextScreen(
 @Composable
 private fun LiveArchitectureTab(
     state: ProjectContextUiState,
+    feedbackOpenCount: Int,
+    feedbackTotalCount: Int,
     onTriggerSyncCheck: () -> Unit,
 ) {
+    val context = LocalContext.current
+    var copiedDiagnosticsInfo by remember { mutableStateOf(false) }
     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -274,10 +286,44 @@ private fun LiveArchitectureTab(
             if (state.syncStatus.isConfigured) {
                 OutlinedButton(
                     onClick = onTriggerSyncCheck,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp),
                 ) {
                     Text("Comprobar sincronización ahora")
                 }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    val report = buildString {
+                        appendLine("# Diagnóstico Técnico Ancla (Sin datos privados)")
+                        appendLine("- Versión: ${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})")
+                        appendLine("- Base Room: ancla.db v${state.databaseSchemaVersion}")
+                        appendLine("- Sesiones activas / papelera: ${state.activeSessionsCount} / ${state.trashedSessionsCount}")
+                        appendLine("- Técnicas (custom): ${state.totalTechniquesCount} (${state.customTechniquesCount})")
+                        appendLine("- Outbox pendiente: ${state.syncStatus.pendingOutboxCount}")
+                        appendLine("- Estado Sync: ${state.syncStatus.connectionState.toReadableLabel()}")
+                        appendLine("- Política red: ${state.syncStatus.networkPolicy.name}")
+                        appendLine("- Continuidad D7B: ${if (state.autoBackupEnabled) "Activa" else "Manual"}")
+                        appendLine("- Feedback in-app (pendientes/total): $feedbackOpenCount / $feedbackTotalCount")
+                    }
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("Ancla Diagnóstico", report))
+                    copiedDiagnosticsInfo = true
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("copy-technical-diagnostics-button"),
+            ) {
+                Text(
+                    if (copiedDiagnosticsInfo) {
+                        "Diagnóstico técnico copiado"
+                    } else {
+                        "Copiar diagnóstico técnico (sin notas privadas)"
+                    },
+                )
             }
         }
     }

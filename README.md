@@ -68,9 +68,9 @@ For instrumented tests, follow the hardware and synthetic-data isolation rules i
 ## Status
 
 - Data contract version: `1.0.0`
-- App version: `0.1.0`
+- App version: `0.2.0` (`versionCode` parameterized via `ANCLA_VERSION_CODE`, release R8 + optional `keystore.properties` signing)
 - Database schema version: `3`
-- Latest validation ledger: [`docs/validation/STAGE_HABITS_VALUE_VALIDATION.md`](docs/validation/STAGE_HABITS_VALUE_VALIDATION.md) (previo: [`STAGE_UX10_SYNC_VALIDATION.md`](docs/validation/STAGE_UX10_SYNC_VALIDATION.md))
+- Latest validation ledger: [`docs/validation/STAGE_DEVOPS_SCALABILITY_VALIDATION.md`](docs/validation/STAGE_DEVOPS_SCALABILITY_VALIDATION.md) (previos: [`STAGE_INAPP_FEEDBACK_VALIDATION.md`](docs/validation/STAGE_INAPP_FEEDBACK_VALIDATION.md), [`STAGE_HABITS_VALUE_VALIDATION.md`](docs/validation/STAGE_HABITS_VALUE_VALIDATION.md))
 - Database name: `ancla.db`, stored only inside the `bo.com.fdx.mindfulnesslocal` sandbox when opened by the app.
 - Domain boundary: repository APIs expose domain models and domain aggregates, not DAO or Room entities.
 - First product flow: manual completed session registration (D1/D1-UX), initial technique catalog management, minimal session lifecycle, searchable active-session history (with manual/imported/restored origin filtering), and optional before/after detail assessments through Compose, ViewModels, domain use cases, repositories, Room, and `ancla.db`.

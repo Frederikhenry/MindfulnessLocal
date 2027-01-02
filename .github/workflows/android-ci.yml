@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  verify:
+  android_verify:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -22,7 +22,62 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run JVM unit tests and build debug APK
+      - name: Run unit tests, Android Lint, Debug & Release R8 builds
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           chmod +x gradlew
-          ./gradlew --console=plain test :core:sync:test :core:data:test :app:testDebugUnitTest assembleDebug
+          ./gradlew --console=plain test :core:sync:test :core:data:test :app:testDebugUnitTest :app:lintDebug assembleDebug assembleRelease testReleaseUnitTest
+
+      - name: Upload build & lint artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ancla-ci-artifacts
+          if-no-files-found: warn
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/release/*.apk
+            app/build/reports/lint-results-debug.html
+
+  python_tools_and_sql_guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python tool dependencies
+        run: python -m pip install --upgrade pip pytest openpyxl==3.1.5 pillow
+
+      - name: Run legacy_import and analysis tests
+        run: |
+          PYTHONPATH=tools/legacy_import/src pytest tools/legacy_import/tests -v
+          PYTHONPATH=tools/analysis/src pytest tools/analysis/tests -v
+
+      - name: Verify Supabase RLS & SQL migration hygiene
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          sql = Path("supabase/migrations/0001_ancla_sync_schema.sql").read_text(encoding="utf-8")
+          tables = [
+              "catalog_items",
+              "tags",
+              "meditation_sessions",
+              "session_assessments",
+              "session_observations",
+              "session_tags",
+              "sync_tombstones",
+          ]
+          for t in tables:
+              assert f"enable row level security" in sql, "Missing RLS statement"
+              assert f"alter table public.{t} enable row level security;" in sql, f"Missing RLS on {t}"
+          assert "revoke all" in sql and "from anon;" in sql, "Missing anon privilege revocation"
+          assert "security invoker" in sql, "Trigger helper must stay security invoker"
+          print(f"Verified strict RLS & grants across {len(tables)} Supabase sync tables.")
+          PY

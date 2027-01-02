@@ -3,6 +3,7 @@ package bo.com.fdx.mindfulnesslocal.sync
 import java.io.IOException
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.TimeUnit
 import kotlinx.serialization.encodeToString
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -11,7 +12,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 
 class SupabasePostgrestClient(
     private val config: SupabaseConfig,
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    private val httpClient: OkHttpClient = defaultHttpClient(),
+    private val pageSize: Int = DEFAULT_PAGE_SIZE,
 ) {
     fun upsertCatalogItem(accessToken: String, dto: RemoteCatalogItemDto) {
         upsertJson(
@@ -76,6 +78,36 @@ class SupabasePostgrestClient(
         )
     }
 
+    fun upsertCatalogItemsBatch(accessToken: String, dtos: List<RemoteCatalogItemDto>) {
+        if (dtos.isEmpty()) return
+        upsertJson(accessToken, "catalog_items", "user_id,id", SyncJson.encodeToString(dtos))
+    }
+
+    fun upsertTagsBatch(accessToken: String, dtos: List<RemoteTagDto>) {
+        if (dtos.isEmpty()) return
+        upsertJson(accessToken, "tags", "user_id,id", SyncJson.encodeToString(dtos))
+    }
+
+    fun upsertMeditationSessionsBatch(accessToken: String, dtos: List<RemoteMeditationSessionDto>) {
+        if (dtos.isEmpty()) return
+        upsertJson(accessToken, "meditation_sessions", "user_id,id", SyncJson.encodeToString(dtos))
+    }
+
+    fun upsertSessionAssessmentsBatch(accessToken: String, dtos: List<RemoteSessionAssessmentDto>) {
+        if (dtos.isEmpty()) return
+        upsertJson(accessToken, "session_assessments", "user_id,id", SyncJson.encodeToString(dtos))
+    }
+
+    fun upsertSessionObservationsBatch(accessToken: String, dtos: List<RemoteSessionObservationDto>) {
+        if (dtos.isEmpty()) return
+        upsertJson(accessToken, "session_observations", "user_id,id", SyncJson.encodeToString(dtos))
+    }
+
+    fun upsertSessionTagsBatch(accessToken: String, dtos: List<RemoteSessionTagDto>) {
+        if (dtos.isEmpty()) return
+        upsertJson(accessToken, "session_tags", "user_id,session_id,tag_id", SyncJson.encodeToString(dtos))
+    }
+
     fun deleteRemoteRecord(accessToken: String, table: String, queryFilter: String) {
         val url = "${config.normalizedUrl}/rest/v1/$table?$queryFilter"
         val request = Request.Builder()
@@ -120,43 +152,45 @@ class SupabasePostgrestClient(
     }
 
     fun pullCatalogItems(accessToken: String, sinceCursor: String?): List<RemoteCatalogItemDto> =
-        pullPaged(accessToken, "catalog_items", sinceCursor) { SyncJson.decodeFromString(it) }
+        pullPaged(accessToken, "catalog_items", sinceCursor, "server_updated_at.asc,id.asc") { SyncJson.decodeFromString(it) }
 
     fun pullTags(accessToken: String, sinceCursor: String?): List<RemoteTagDto> =
-        pullPaged(accessToken, "tags", sinceCursor) { SyncJson.decodeFromString(it) }
+        pullPaged(accessToken, "tags", sinceCursor, "server_updated_at.asc,id.asc") { SyncJson.decodeFromString(it) }
 
     fun pullMeditationSessions(accessToken: String, sinceCursor: String?): List<RemoteMeditationSessionDto> =
-        pullPaged(accessToken, "meditation_sessions", sinceCursor) { SyncJson.decodeFromString(it) }
+        pullPaged(accessToken, "meditation_sessions", sinceCursor, "server_updated_at.asc,id.asc") { SyncJson.decodeFromString(it) }
 
     fun pullSessionAssessments(accessToken: String, sinceCursor: String?): List<RemoteSessionAssessmentDto> =
-        pullPaged(accessToken, "session_assessments", sinceCursor) { SyncJson.decodeFromString(it) }
+        pullPaged(accessToken, "session_assessments", sinceCursor, "server_updated_at.asc,id.asc") { SyncJson.decodeFromString(it) }
 
     fun pullSessionObservations(accessToken: String, sinceCursor: String?): List<RemoteSessionObservationDto> =
-        pullPaged(accessToken, "session_observations", sinceCursor) { SyncJson.decodeFromString(it) }
+        pullPaged(accessToken, "session_observations", sinceCursor, "server_updated_at.asc,id.asc") { SyncJson.decodeFromString(it) }
 
     fun pullSessionTags(accessToken: String, sinceCursor: String?): List<RemoteSessionTagDto> =
-        pullPaged(accessToken, "session_tags", sinceCursor) { SyncJson.decodeFromString(it) }
+        pullPaged(accessToken, "session_tags", sinceCursor, "server_updated_at.asc,session_id.asc,tag_id.asc") { SyncJson.decodeFromString(it) }
 
     fun pullTombstones(accessToken: String, sinceCursor: String?): List<RemoteSyncTombstoneDto> =
-        pullPaged(accessToken, "sync_tombstones", sinceCursor) { SyncJson.decodeFromString(it) }
+        pullPaged(accessToken, "sync_tombstones", sinceCursor, "server_updated_at.asc,id.asc") { SyncJson.decodeFromString(it) }
 
     private inline fun <T> pullPaged(
         accessToken: String,
         table: String,
         sinceCursor: String?,
+        orderClause: String,
         decodeList: (String) -> List<T>,
     ): List<T> {
+        val effectivePageSize = pageSize.coerceAtLeast(1)
         val results = mutableListOf<T>()
         var offset = 0
         while (true) {
             val cursorPart = sinceCursor?.takeIf { it.isNotBlank() }?.let {
                 "&server_updated_at=gt.${urlEncode(it)}"
             }.orEmpty()
-            val url = "${config.normalizedUrl}/rest/v1/$table?select=*$cursorPart&order=server_updated_at.asc&limit=$PAGE_SIZE&offset=$offset"
+            val url = "${config.normalizedUrl}/rest/v1/$table?select=*$cursorPart&order=$orderClause&limit=$effectivePageSize&offset=$offset"
             val body = executeGet(accessToken, url)
             val page = decodeList(body)
             results += page
-            if (page.size < PAGE_SIZE) break
+            if (page.size < effectivePageSize) break
             offset += page.size
         }
         return results
@@ -215,7 +249,13 @@ class SupabasePostgrestClient(
         URLEncoder.encode(value, StandardCharsets.UTF_8.name())
 
     private companion object {
-        const val PAGE_SIZE = 500
+        const val DEFAULT_PAGE_SIZE = 500
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+
+        fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .build()
     }
 }

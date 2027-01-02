@@ -22,6 +22,7 @@ class RoomSyncMergeEngine(
     private val database: AnclaDatabase,
     private val postgrest: SupabasePostgrestClient,
     private val nowEpochMs: () -> Long = { System.currentTimeMillis() },
+    private val pushBatchSize: Int = DEFAULT_PUSH_BATCH_SIZE,
 ) {
     fun ensureInitialUserLink(userId: String) {
         database.runInTransaction(Runnable {
@@ -53,15 +54,89 @@ class RoomSyncMergeEngine(
         accessToken: String,
     ) {
         val pendingOutbox = database.syncDao().listOutbox()
-            .sortedWith(compareBy<SyncOutboxEntity> { tablePushPriority(it.entityTable) }.thenBy { it.createdAt })
+            .sortedWith(compareBy<SyncOutboxEntity> { tablePushPriority(it.entityTable) }.thenBy { it.createdAt }.thenBy { it.id })
 
-        for (entry in pendingOutbox) {
-            pushOutboxEntry(userId, accessToken, entry)
+        val effectiveBatchSize = pushBatchSize.coerceAtLeast(1)
+        var idx = 0
+        while (idx < pendingOutbox.size) {
+            val table = pendingOutbox[idx].entityTable
+            val tableGroup = mutableListOf<SyncOutboxEntity>()
+            while (idx < pendingOutbox.size && pendingOutbox[idx].entityTable == table) {
+                tableGroup += pendingOutbox[idx]
+                idx += 1
+            }
+            tableGroup.chunked(effectiveBatchSize).forEach { chunk ->
+                if (chunk.size == 1) {
+                    pushOutboxEntry(userId, accessToken, chunk.single())
+                } else {
+                    pushOutboxChunk(userId, accessToken, table, chunk)
+                }
+            }
         }
 
         val pendingTombstones = database.syncDao().listUnsyncedTombstones()
         for (tombstone in pendingTombstones) {
             pushTombstone(userId, accessToken, tombstone)
+        }
+    }
+
+    private fun pushOutboxChunk(
+        userId: String,
+        accessToken: String,
+        table: String,
+        chunk: List<SyncOutboxEntity>,
+    ) {
+        val syncDao = database.syncDao()
+        try {
+            when (table) {
+                SyncTableNames.CATALOG_ITEMS -> {
+                    val dtos = chunk.mapNotNull { database.catalogItemDao().getById(it.entityId)?.toRemoteDto(userId) }
+                    postgrest.upsertCatalogItemsBatch(accessToken, dtos)
+                }
+                SyncTableNames.TAGS -> {
+                    val dtos = chunk.mapNotNull { database.tagDao().getById(it.entityId)?.toRemoteDto(userId) }
+                    postgrest.upsertTagsBatch(accessToken, dtos)
+                }
+                SyncTableNames.MEDITATION_SESSIONS -> {
+                    val dtos = chunk.mapNotNull { database.meditationSessionDao().getById(it.entityId)?.toRemoteDto(userId) }
+                    postgrest.upsertMeditationSessionsBatch(accessToken, dtos)
+                }
+                SyncTableNames.SESSION_ASSESSMENTS -> {
+                    val dtos = chunk.mapNotNull { database.sessionAssessmentDao().getById(it.entityId)?.toRemoteDto(userId) }
+                    postgrest.upsertSessionAssessmentsBatch(accessToken, dtos)
+                }
+                SyncTableNames.SESSION_OBSERVATIONS -> {
+                    val dtos = chunk.mapNotNull { database.sessionObservationDao().getById(it.entityId)?.toRemoteDto(userId) }
+                    postgrest.upsertSessionObservationsBatch(accessToken, dtos)
+                }
+                SyncTableNames.SESSION_TAGS -> {
+                    val dtos = chunk.mapNotNull { entry ->
+                        val parts = entry.entityId.split('|')
+                        if (parts.size == 2 && database.sessionTagDao().exists(parts[0], parts[1])) {
+                            database.sessionTagDao().listByTagId(parts[1])
+                                .firstOrNull { it.sessionId == parts[0] }
+                                ?.toRemoteDto(userId)
+                        } else {
+                            null
+                        }
+                    }
+                    postgrest.upsertSessionTagsBatch(accessToken, dtos)
+                }
+                else -> {
+                    chunk.forEach { pushOutboxEntry(userId, accessToken, it) }
+                    return
+                }
+            }
+            database.runInTransaction(Runnable {
+                chunk.forEach { syncDao.deleteOutboxById(it.id) }
+            })
+        } catch (conflict: SupabaseApiException) {
+            if (conflict.isConflict) {
+                chunk.forEach { pushOutboxEntry(userId, accessToken, it) }
+                return
+            }
+            chunk.forEach { syncDao.recordOutboxFailure(it.id, conflict.safeMessage) }
+            throw conflict
         }
     }
 
@@ -726,4 +801,8 @@ class RoomSyncMergeEngine(
         tagId = tagId,
         createdAt = createdAt,
     )
+
+    companion object {
+        const val DEFAULT_PUSH_BATCH_SIZE = 100
+    }
 }

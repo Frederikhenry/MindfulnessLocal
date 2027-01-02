@@ -10,9 +10,9 @@ The production manifest explicitly declares:
 
 ## Allowlist
 
-Both rule files allowlist only `domain="database" path="ancla.db"`. Cloud backup uses `disableIfNoEncryptionCapabilities="true"` and `requireFlags="clientSideEncryption"`. Device transfer includes the same database without the cloud encryption flag.
+Both rule files allowlist only `domain="database" path="ancla.db"` (pure allowlist mode without redundant `<exclude>` entries, satisfying Android Lint `FullBackupContent` with `0` errors). Cloud backup uses `disableIfNoEncryptionCapabilities="true"` and `requireFlags="clientSideEncryption"`. Device transfer includes the same database without the cloud encryption flag.
 
-Both files explicitly exclude SharedPreferences, private files, cache, external files, and no-backup files. Sync authentication tokens (`ancla_sync_auth_v1.enc`, encrypted via Android Keystore AES-256-GCM) and sync/UX/habit preferences (`ancla_sync_prefs_v1.json`, `ancla_ux_preferences_v1.json`, `ancla_habit_preferences_v1.json`, `ancla_manual_session_draft_v1.json`) reside inside `noBackupFilesDir` so credentials and local UI flags never leak into Android Auto Backup or portable D7/D7B ZIPs.
+With `<include>` active on `ancla.db`, Android Auto Backup automatically excludes SharedPreferences, private files, cache, external files, and no-backup files. Sync authentication tokens (`ancla_sync_auth_v1.enc`, encrypted via Android Keystore AES-256-GCM), UX/habit preferences (`ancla_sync_prefs_v1.json`, `ancla_ux_preferences_v1.json`, `ancla_habit_preferences_v1.json`, `ancla_manual_session_draft_v1.json`), and local in-app feedback files (`ancla_inapp_feedback_v1.json`, `ancla_feedback_backlog.md` in `filesDir`) stay outside Android Auto Backup and portable D7/D7B ZIPs.
 
 ## Runtime Boundaries
 

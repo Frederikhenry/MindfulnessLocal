@@ -7,8 +7,15 @@ import bo.com.fdx.mindfulnesslocal.database.AnclaDatabase
 import bo.com.fdx.mindfulnesslocal.database.entity.CatalogItemEntity
 import bo.com.fdx.mindfulnesslocal.database.entity.MeditationSessionEntity
 import bo.com.fdx.mindfulnesslocal.database.entity.SessionObservationEntity
+import bo.com.fdx.mindfulnesslocal.database.entity.SyncOutboxEntity
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -205,5 +212,141 @@ class RoomSyncMergeEngineInstrumentedTest {
             ),
         )
         assertNull(db.meditationSessionDao().getById("remote-sess-1"))
+    }
+
+    @Test
+    fun pushPendingMutationsChunksLargeSessionBatchesAndFallsBackOnConflict() {
+        val capturedBodies = mutableListOf<String>()
+        val capturedUrls = mutableListOf<String>()
+        var failNextBatchWith409 = false
+
+        val okHttp = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request()
+                val buf = Buffer()
+                req.body?.writeTo(buf)
+                val bodyStr = buf.readUtf8()
+                capturedUrls += req.url.toString()
+                capturedBodies += bodyStr
+
+                val code = if (failNextBatchWith409 && bodyStr.trimStart().startsWith("[")) {
+                    failNextBatchWith409 = false
+                    409
+                } else {
+                    201
+                }
+                Response.Builder()
+                    .request(req)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(code)
+                    .message("OK")
+                    .body("".toResponseBody("application/json".toMediaType()))
+                    .build()
+            }
+            .build()
+
+        val client = SupabasePostgrestClient(
+            config = SupabaseConfig(
+                url = "https://example.supabase.co",
+                publishableKey = "sb_publishable_test_only",
+            ),
+            httpClient = okHttp,
+        )
+        val batchedEngine = RoomSyncMergeEngine(
+            database = db,
+            postgrest = client,
+            pushBatchSize = 2,
+        )
+
+        for (i in 1..5) {
+            val id = "batch-sess-$i"
+            db.meditationSessionDao().insert(
+                MeditationSessionEntity(
+                    id = id,
+                    localDate = "2026-08-03",
+                    startedAt = null,
+                    endedAt = null,
+                    timePrecision = "DATE_ONLY",
+                    zoneId = "America/La_Paz",
+                    plannedDurationSeconds = null,
+                    actualDurationSeconds = 300L,
+                    techniqueId = null,
+                    status = "COMPLETED",
+                    shortNote = "Batch $i",
+                    gratitudeText = null,
+                    source = "MANUAL",
+                    sourceReference = null,
+                    createdAt = "2026-08-03T10:00:0${i}Z",
+                    updatedAt = "2026-08-03T10:00:0${i}Z",
+                    deletedAt = null,
+                    schemaVersion = "1.0.0",
+                ),
+            )
+            db.syncDao().upsertOutbox(
+                SyncOutboxEntity(
+                    id = "outbox-$i",
+                    entityTable = "meditation_sessions",
+                    entityId = id,
+                    operation = "UPSERT",
+                    updatedAt = "2026-08-03T10:00:0${i}Z",
+                    createdAt = "2026-08-03T10:00:0${i}Z",
+                    attempts = 0,
+                    lastError = null,
+                ),
+            )
+        }
+
+        batchedEngine.pushPendingMutations("user-batch", "tok-batch")
+
+        assertEquals(3, capturedBodies.size)
+        assertTrue(capturedBodies[0].trimStart().startsWith("["))
+        assertTrue(capturedBodies[1].trimStart().startsWith("["))
+        assertEquals(0, db.syncDao().countOutbox())
+
+        // Verify 409 conflict on a batch falls back safely to item-by-item upserts
+        capturedBodies.clear()
+        for (i in 6..7) {
+            val id = "batch-sess-$i"
+            db.meditationSessionDao().insert(
+                MeditationSessionEntity(
+                    id = id,
+                    localDate = "2026-08-04",
+                    startedAt = null,
+                    endedAt = null,
+                    timePrecision = "DATE_ONLY",
+                    zoneId = "America/La_Paz",
+                    plannedDurationSeconds = null,
+                    actualDurationSeconds = 300L,
+                    techniqueId = null,
+                    status = "COMPLETED",
+                    shortNote = "Fallback $i",
+                    gratitudeText = null,
+                    source = "MANUAL",
+                    sourceReference = null,
+                    createdAt = "2026-08-04T10:00:0${i}Z",
+                    updatedAt = "2026-08-04T10:00:0${i}Z",
+                    deletedAt = null,
+                    schemaVersion = "1.0.0",
+                ),
+            )
+            db.syncDao().upsertOutbox(
+                SyncOutboxEntity(
+                    id = "outbox-$i",
+                    entityTable = "meditation_sessions",
+                    entityId = id,
+                    operation = "UPSERT",
+                    updatedAt = "2026-08-04T10:00:0${i}Z",
+                    createdAt = "2026-08-04T10:00:0${i}Z",
+                    attempts = 0,
+                    lastError = null,
+                ),
+            )
+        }
+
+        failNextBatchWith409 = true
+        batchedEngine.pushPendingMutations("user-batch", "tok-batch")
+
+        assertEquals(3, capturedBodies.size) // 1 batch 409 + 2 individual fallbacks
+        assertEquals(0, db.syncDao().countOutbox())
     }
 }

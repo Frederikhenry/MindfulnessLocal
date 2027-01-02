@@ -98,4 +98,5 @@ flowchart LR
     S5 --> S6["Paso 5: Validación Emulador + Push GitHub ✅ Validado"]
     S6 --> S7["Paso 6: Racha + Escudos, Heatmap, Qué funciona mejor & Recordatorios Opt-In ✅ Validado"]
     S7 --> S8["Paso 7: Feedback In-App Ilimitado + Trazabilidad & Descubrimiento Multi-ADE ✅ Validado"]
+    S8 --> S9["Paso 8: DevOps Release R8 (2.2 MB), Lint 0-Err, Batch Sync 100x & CI ✅ Validado"]
 ```

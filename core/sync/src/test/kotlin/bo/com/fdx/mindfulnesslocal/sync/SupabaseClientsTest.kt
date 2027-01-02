@@ -131,4 +131,60 @@ class SupabaseClientsTest {
         assertEquals("2026-08-01T16:00:00Z", normalizePgTimestamp("2026-08-01T12:00:00-04:00"))
         assertEquals("2026-08-01T12:00:00.500Z", normalizePgTimestamp("2026-08-01T12:00:00.500Z"))
     }
+
+    @Test
+    fun pullMeditationSessionsPaginatesWithDeterministicTieBreakOrderAndBatchUpserts() {
+        val sessionJson1 = """{"user_id":"u-1","id":"s-1","local_date":"2026-08-01","started_at":null,"ended_at":null,"time_precision":"DATE_ONLY","zone_id":"America/La_Paz","planned_duration_seconds":null,"actual_duration_seconds":300,"technique_id":null,"status":"COMPLETED","short_note":"1","gratitude_text":null,"source":"MANUAL","source_reference":null,"created_at":"2026-08-01T12:00:00+00:00","updated_at":"2026-08-01T12:00:00+00:00","deleted_at":null,"schema_version":"1.0.0","server_updated_at":"2026-08-01T12:00:01+00:00"}"""
+        val sessionJson2 = """{"user_id":"u-1","id":"s-2","local_date":"2026-08-01","started_at":null,"ended_at":null,"time_precision":"DATE_ONLY","zone_id":"America/La_Paz","planned_duration_seconds":null,"actual_duration_seconds":300,"technique_id":null,"status":"COMPLETED","short_note":"2","gratitude_text":null,"source":"MANUAL","source_reference":null,"created_at":"2026-08-01T12:00:00+00:00","updated_at":"2026-08-01T12:00:00+00:00","deleted_at":null,"schema_version":"1.0.0","server_updated_at":"2026-08-01T12:00:01+00:00"}"""
+        val sessionJson3 = """{"user_id":"u-1","id":"s-3","local_date":"2026-08-02","started_at":null,"ended_at":null,"time_precision":"DATE_ONLY","zone_id":"America/La_Paz","planned_duration_seconds":null,"actual_duration_seconds":420,"technique_id":null,"status":"COMPLETED","short_note":"3","gratitude_text":null,"source":"MANUAL","source_reference":null,"created_at":"2026-08-02T12:00:00+00:00","updated_at":"2026-08-02T12:00:00+00:00","deleted_at":null,"schema_version":"1.0.0","server_updated_at":"2026-08-02T12:00:01+00:00"}"""
+
+        server.enqueue(MockResponse().setResponseCode(200).setBody("[$sessionJson1,$sessionJson2]"))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("[$sessionJson3]"))
+        server.enqueue(MockResponse().setResponseCode(201))
+
+        val postgrest = SupabasePostgrestClient(testConfig, pageSize = 2)
+        val pulled = postgrest.pullMeditationSessions("tok_1", sinceCursor = "2026-07-01T00:00:00Z")
+        assertEquals(listOf("s-1", "s-2", "s-3"), pulled.map { it.id })
+
+        val req1 = server.takeRequest()
+        val req2 = server.takeRequest()
+        assertTrue(req1.path!!.contains("order=server_updated_at.asc,id.asc"))
+        assertTrue(req1.path!!.contains("limit=2&offset=0"))
+        assertTrue(req2.path!!.contains("limit=2&offset=2"))
+
+        postgrest.upsertMeditationSessionsBatch(
+            accessToken = "tok_1",
+            dtos = listOf(
+                RemoteMeditationSessionDto(
+                    userId = "u-1",
+                    id = "s-1",
+                    localDate = "2026-08-01",
+                    timePrecision = "DATE_ONLY",
+                    zoneId = "America/La_Paz",
+                    actualDurationSeconds = 300L,
+                    status = "COMPLETED",
+                    source = "MANUAL",
+                    createdAt = "2026-08-01T12:00:00Z",
+                    updatedAt = "2026-08-01T12:00:00Z",
+                    schemaVersion = "1.0.0",
+                ),
+                RemoteMeditationSessionDto(
+                    userId = "u-1",
+                    id = "s-2",
+                    localDate = "2026-08-01",
+                    timePrecision = "DATE_ONLY",
+                    zoneId = "America/La_Paz",
+                    actualDurationSeconds = 300L,
+                    status = "COMPLETED",
+                    source = "MANUAL",
+                    createdAt = "2026-08-01T12:00:00Z",
+                    updatedAt = "2026-08-01T12:00:00Z",
+                    schemaVersion = "1.0.0",
+                ),
+            ),
+        )
+        val batchReq = server.takeRequest()
+        assertTrue(batchReq.path!!.contains("on_conflict=user_id,id"))
+        assertTrue(batchReq.body.readUtf8().trimStart().startsWith("["))
+    }
 }

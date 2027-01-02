@@ -77,6 +77,7 @@ class RepoSecurityHygieneTest {
         val requiredIgnores = listOf(
             "local.properties",
             "secrets.properties",
+            "keystore.properties",
             ".env*",
             "*.jks",
             "*.keystore",

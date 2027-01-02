@@ -9,6 +9,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -221,7 +222,7 @@ class Ux10NavigationFlowE2ETest {
                                 viewModel = manualVm,
                                 techniqueCatalogViewModel = techVm,
                                 presentationMode = ManualSessionPresentationMode.HOME_ONLY,
-                                syncStatus = syncRepo.snapshot.value,
+                                syncStatus = syncRepo.snapshot.collectAsState().value,
                                 onOpenRegisterSession = { dest = AnclaDestination.RegisterSession },
                                 onOpenSyncSettings = { dest = AnclaDestination.Settings },
                                 onHistoryClicked = { dest = AnclaDestination.History() },

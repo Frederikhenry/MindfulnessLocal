@@ -14,10 +14,25 @@ val localProps = Properties().apply {
     }
 }
 
+val keystoreProps = Properties().apply {
+    val file = rootProject.file("keystore.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
 fun readSyncConfigProperty(key: String): String {
     val raw = localProps.getProperty(key) ?: System.getenv(key) ?: ""
     return raw.trim().replace("\\", "\\\\").replace("\"", "\\\"")
 }
+
+fun readReleaseProp(key: String): String? =
+    (providers.gradleProperty(key).orNull ?: keystoreProps.getProperty(key) ?: System.getenv(key))
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+
+val resolvedVersionCode = readReleaseProp("ANCLA_VERSION_CODE")?.toIntOrNull()?.coerceAtLeast(1) ?: 2
+val resolvedVersionName = readReleaseProp("ANCLA_VERSION_NAME") ?: "0.2.0"
 
 android {
     namespace = "bo.com.fdx.mindfulnesslocal"
@@ -27,11 +42,32 @@ android {
         applicationId = "bo.com.fdx.mindfulnesslocal"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = resolvedVersionCode
+        versionName = resolvedVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SUPABASE_URL", "\"${readSyncConfigProperty("SUPABASE_URL")}\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"${readSyncConfigProperty("SUPABASE_PUBLISHABLE_KEY")}\"")
+    }
+
+    val releaseStorePath = readReleaseProp("ANCLA_KEYSTORE_PATH")
+    val releaseStoreFile = releaseStorePath?.let { rootProject.file(it) }?.takeIf { it.isFile }
+    val releaseStorePassword = readReleaseProp("ANCLA_KEYSTORE_PASSWORD")
+    val releaseKeyAlias = readReleaseProp("ANCLA_KEY_ALIAS")
+    val releaseKeyPassword = readReleaseProp("ANCLA_KEY_PASSWORD")
+
+    signingConfigs {
+        if (releaseStoreFile != null &&
+            releaseStorePassword != null &&
+            releaseKeyAlias != null &&
+            releaseKeyPassword != null
+        ) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildFeatures {
@@ -40,6 +76,17 @@ android {
     }
 
     buildTypes {
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            signingConfigs.findByName("release")?.let { releaseSigning ->
+                signingConfig = releaseSigning
+            }
+        }
         create("continuityTest") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".continuitytest"
