@@ -33,8 +33,8 @@ fun readReleaseProp(key: String): String? =
         ?.trim()
         ?.takeIf { it.isNotEmpty() }
 
-val resolvedVersionCode = readReleaseProp("ANCLA_VERSION_CODE")?.toIntOrNull()?.coerceAtLeast(1) ?: 2
-val resolvedVersionName = readReleaseProp("ANCLA_VERSION_NAME") ?: "0.2.0"
+val resolvedVersionCode = readReleaseProp("ANCLA_VERSION_CODE")?.toIntOrNull()?.coerceAtLeast(1) ?: 3
+val resolvedVersionName = readReleaseProp("ANCLA_VERSION_NAME") ?: "0.2.1"
 
 android {
     namespace = "bo.com.fdx.mindfulnesslocal"

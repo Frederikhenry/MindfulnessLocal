@@ -137,4 +137,4 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect -no-metrics
           disable-animations: true
-          script: ./gradlew --console=plain :core:sync:connectedDebugAndroidTest && ./gradlew --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=bo.com.fdx.mindfulnesslocal.feature.habits.HabitAndValueUiTest,bo.com.fdx.mindfulnesslocal.feature.feedback.InAppFeedbackUiTest,bo.com.fdx.mindfulnesslocal.feature.context.SettingsSyncAndContextUiTest
+          script: ./gradlew --console=plain :core:sync:connectedDebugAndroidTest && ./gradlew --console=plain :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=bo.com.fdx.mindfulnesslocal.feature.habits.HabitAndValueUiTest,bo.com.fdx.mindfulnesslocal.feature.feedback.InAppFeedbackUiTest,bo.com.fdx.mindfulnesslocal.feature.context.SettingsSyncAndContextUiTest,bo.com.fdx.mindfulnesslocal.navigation.ContinuityGateRecoveryE2ETest

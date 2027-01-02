@@ -52,6 +52,10 @@ Este documento conserva la memoria técnica verificada de **MindfulnessLocal / A
 - **Error:** `jarsigner -verify <file>.aab` imprime `jar is unsigned.` pero retorna código de salida `0` si no se comprueba su texto; en GitHub Actions, `reactive-circus/android-emulator-runner` no resuelve (`ReactiveCircus` es sin guion), `ubuntu-latest` (`ubuntu-26.04`) carece de `libpulse.so.0`, `macos-latest` ARM64 falla con `HVF error: HV_UNSUPPORTED`, y `gh release create <tag> files...` falló con `HTTP 500` en borrador; además, en Compose (`NavigationBarItem`), UIAutomator puede emitir nodos `[0,0][0,0]` y `DocumentsUI` bloquea `uiautomator dump`.
 - **Solución aplicada:** En `.github/workflows/release.yml`, exigir `jarsigner -verify "$aab" | grep -q "jar verified."` más `apksigner verify --print-certs`, crear el release primero sin archivos (`gh release create --target "$GITHUB_SHA"`) y subir cada artefacto con reintentos vía `gh release upload --clobber`; en `.github/workflows/android-ci.yml` ejecutar `emulator_smoke` sobre `ubuntu-24.04` instalando `libpulse0 libgl1` + reglas `99-kvm4all.rules` (`ReactiveCircus/android-emulator-runner@v2`, `api-level: 30`, `aosp_atd`, `x86_64`, `-no-metrics`); en `.local/run_release_smoke.py`, filtrar bounds sin área y subir al ancestro pulsable.
 
+### 12. Bloqueo de `ContinuityRecoveryGate` al pulsar `Recuperar mi historial` en instalación limpia
+- **Error:** En `AnclaNavHost.kt`, `ContinuityRecoveryGateScreen` solo asignaba `destination = AnclaDestination.Protection(fromRecoveryGate = true)` mientras `continuityGateState.showGate` seguía siendo `true`, de modo que `when { continuityGateState.showGate -> ... else -> ... }` impedía abrir `Protección de datos` y `Copias de seguridad` desde el arranque limpio de un APK `release`.
+- **Solución aplicada:** Refactorizar el flujo inicial en `ContinuityGateRecoveryFlow` (`GateRecoveryMode`: `NONE`, `SYNC_LOGIN`, `PROTECTION`, `BACKUP`, `IMPORT_HISTORY` + `BackHandler`), refrescando también el gate al recibir `lastSyncedAtEpochMs`, validado con `ContinuityGateRecoveryE2ETest` y Smoke R8 en `Ancla_UX9` (`0.2.1`).
+
 ---
 
 ## Aciertos Arquitectónicos y de Producto
@@ -98,3 +102,7 @@ Este documento conserva la memoria técnica verificada de **MindfulnessLocal / A
 ### 11. Baseline Profile Estático ART (`baseline-prof.txt`) + Gate Completo GitHub Release
 - **Acierto:** Añadir `app/src/main/baseline-prof.txt` compilado en `assets/dexopt/baseline.prof` (`5,412` bytes) con verificación `cmd package compile -m speed-profile -f` en `Ancla_UX9`, junto a secretos/variables GitHub cargados por stdin (sin exponerlos en Git/consola) y `ANCLA_VERSION_CODE = run_number + 1` en `.github/workflows/release.yml`.
 - **Beneficio directo:** Arranque y rutas calientes UX-10 precompiladas en modo release R8, sin riesgos de downgrade de versión ni publicación accidental de artefactos sin firma en `v*.*.*`.
+
+### 12. Auditoría Pre-Migración de Gate Limpio + Verificación Real de `ancla-sync`
+- **Acierto:** Verificar conteos de solo lectura en `ancla-sync` (`0` filas) y ensayar el gate inicial en emulador R8 (`ContinuityGateRecoveryE2ETest` + `run_release_smoke.py`) antes de cualquier transición en teléfonos reales (`0.2.1`).
+- **Beneficio directo:** Eliminado un dead-end crítico de restauración ZIP en instalaciones nuevas sin tocar ni arriesgar `ancla.db` en `SM_A235M` ni `TECNO_LJ6`.

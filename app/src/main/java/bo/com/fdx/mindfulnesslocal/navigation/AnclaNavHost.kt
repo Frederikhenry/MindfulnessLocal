@@ -1,5 +1,6 @@
 package bo.com.fdx.mindfulnesslocal.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,7 +73,8 @@ fun AnclaNavHost(appGraph: AnclaAppGraph) {
     var lastHistorySourceFilter: HistorySourceFilter by remember { mutableStateOf(HistorySourceFilter.ALL) }
     var homeMessage: String? by remember { mutableStateOf(null) }
     var historyMessage: String? by remember { mutableStateOf(null) }
-    var showGateSyncLogin by remember { mutableStateOf(false) }
+    var gateRecoveryMode: GateRecoveryMode by remember { mutableStateOf(GateRecoveryMode.NONE) }
+    var gateBackupSource: String? by remember { mutableStateOf(null) }
 
     val continuityGateViewModel: ContinuityGateViewModel = viewModel(
         key = "continuity-gate",
@@ -90,55 +92,101 @@ fun AnclaNavHost(appGraph: AnclaAppGraph) {
         continuityGateState.loading -> ContinuityLoadingScreen()
         continuityGateState.error -> ContinuityInventoryErrorScreen(continuityGateViewModel::refresh)
         continuityGateState.showGate -> {
-            if (showGateSyncLogin) {
-                LaunchedEffect(syncState.status.authState, continuityGateState.hasUserData) {
-                    if (syncState.status.authState is SyncAuthState.SignedIn) {
-                        continuityGateViewModel.refresh()
-                    }
+            val completeGateWithData: (AnclaDestination, HistorySourceFilter?) -> Unit = { target, filter ->
+                appGraph.continuityStateStore().update { it.copy(firstRunDecisionCompleted = true) }
+                gateBackupSource = null
+                gateRecoveryMode = GateRecoveryMode.NONE
+                if (filter != null) {
+                    lastHistorySourceFilter = filter
                 }
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    SyncAccountCard(
-                        uiState = syncState,
-                        onEmailChanged = syncAccountViewModel::onEmailChanged,
-                        onPasswordChanged = syncAccountViewModel::onPasswordChanged,
-                        onModeSelected = syncAccountViewModel::onModeSelected,
-                        onSubmitAuth = syncAccountViewModel::onSubmitAuth,
-                        onWifiOnlyToggled = syncAccountViewModel::onWifiOnlyToggled,
-                        onSyncNowClicked = syncAccountViewModel::onSyncNowClicked,
-                        onSignOutClicked = syncAccountViewModel::onSignOutClicked,
-                        onDismissMessages = syncAccountViewModel::dismissMessages,
-                    )
-                    if (syncState.status.authState is SyncAuthState.SignedIn) {
-                        Button(
-                            onClick = {
-                                showGateSyncLogin = false
-                                continuityGateViewModel.startWithoutData()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("Continuar a Inicio")
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = { showGateSyncLogin = false },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Volver")
-                    }
-                }
-            } else {
-                ContinuityRecoveryGateScreen(
-                    onRecover = { destination = AnclaDestination.Protection(fromRecoveryGate = true) },
-                    onStartWithoutData = continuityGateViewModel::startWithoutData,
-                    onSignInToSync = { showGateSyncLogin = true },
-                )
+                continuityGateViewModel.refresh()
+                destination = target
             }
+            ContinuityGateRecoveryFlow(
+                mode = gateRecoveryMode,
+                syncState = syncState,
+                hasUserData = continuityGateState.hasUserData,
+                onModeChanged = { next ->
+                    if (next != GateRecoveryMode.BACKUP) {
+                        gateBackupSource = null
+                    }
+                    gateRecoveryMode = next
+                },
+                onRefreshGate = continuityGateViewModel::refresh,
+                onStartWithoutData = {
+                    gateRecoveryMode = GateRecoveryMode.NONE
+                    continuityGateViewModel.startWithoutData()
+                },
+                onEmailChanged = syncAccountViewModel::onEmailChanged,
+                onPasswordChanged = syncAccountViewModel::onPasswordChanged,
+                onAuthModeSelected = syncAccountViewModel::onModeSelected,
+                onSubmitAuth = syncAccountViewModel::onSubmitAuth,
+                onWifiOnlyToggled = syncAccountViewModel::onWifiOnlyToggled,
+                onSyncNowClicked = syncAccountViewModel::onSyncNowClicked,
+                onSignOutClicked = syncAccountViewModel::onSignOutClicked,
+                onDismissSyncMessages = syncAccountViewModel::dismissMessages,
+                protectionContent = {
+                    val continuityViewModel: ContinuityViewModel = viewModel(
+                        key = "gate-continuity-protection",
+                        factory = appGraph.continuityViewModelFactory(),
+                    )
+                    ContinuityRoute(
+                        viewModel = continuityViewModel,
+                        onNavigateBack = { gateRecoveryMode = GateRecoveryMode.NONE },
+                        recoveryGate = true,
+                        onOpenManualBackup = {
+                            gateBackupSource = null
+                            gateRecoveryMode = GateRecoveryMode.BACKUP
+                        },
+                        onBackupSelected = { source ->
+                            gateBackupSource = source
+                            gateRecoveryMode = GateRecoveryMode.BACKUP
+                        },
+                    )
+                },
+                backupContent = {
+                    val backupRestoreViewModel: BackupRestoreViewModel = viewModel(
+                        key = "gate-backup-restore",
+                        factory = appGraph.backupRestoreViewModelFactory(),
+                    )
+                    BackupRestoreRoute(
+                        viewModel = backupRestoreViewModel,
+                        onNavigateBack = {
+                            gateBackupSource = null
+                            gateRecoveryMode = GateRecoveryMode.PROTECTION
+                        },
+                        initialRestoreSource = gateBackupSource,
+                        onProtectionClicked = {
+                            gateBackupSource = null
+                            gateRecoveryMode = GateRecoveryMode.PROTECTION
+                        },
+                        onImportHistoryClicked = { gateRecoveryMode = GateRecoveryMode.IMPORT_HISTORY },
+                        onRestoreCompleted = { completeGateWithData(AnclaDestination.Home, null) },
+                    )
+                },
+                importHistoryContent = {
+                    val legacyImportViewModel: LegacyImportViewModel = viewModel(
+                        key = "gate-legacy-import",
+                        factory = appGraph.legacyImportViewModelFactory(),
+                    )
+                    LegacyImportRoute(
+                        viewModel = legacyImportViewModel,
+                        onNavigateBack = {
+                            continuityGateViewModel.refresh()
+                            gateRecoveryMode = GateRecoveryMode.BACKUP
+                        },
+                        onOpenImportedHistory = {
+                            completeGateWithData(
+                                AnclaDestination.History(HistorySourceFilter.LEGACY_IMPORT),
+                                HistorySourceFilter.LEGACY_IMPORT,
+                            )
+                        },
+                        onImportCompleted = {
+                            completeGateWithData(AnclaDestination.Home, null)
+                        },
+                    )
+                },
+            )
         }
         else -> {
             val manualSessionViewModel: ManualSessionViewModel = viewModel(
@@ -594,5 +642,96 @@ private fun AnclaBottomNavigationBar(
             label = { Text("Ajustes") },
             modifier = Modifier.testTag("nav-tab-settings"),
         )
+    }
+}
+
+internal enum class GateRecoveryMode {
+    NONE,
+    SYNC_LOGIN,
+    PROTECTION,
+    BACKUP,
+    IMPORT_HISTORY,
+}
+
+@Composable
+internal fun ContinuityGateRecoveryFlow(
+    mode: GateRecoveryMode,
+    syncState: bo.com.fdx.mindfulnesslocal.feature.sync.SyncAccountUiState,
+    hasUserData: Boolean,
+    onModeChanged: (GateRecoveryMode) -> Unit,
+    onRefreshGate: () -> Unit,
+    onStartWithoutData: () -> Unit,
+    onEmailChanged: (String) -> Unit,
+    onPasswordChanged: (String) -> Unit,
+    onAuthModeSelected: (Boolean) -> Unit,
+    onSubmitAuth: () -> Unit,
+    onWifiOnlyToggled: (Boolean) -> Unit,
+    onSyncNowClicked: () -> Unit,
+    onSignOutClicked: () -> Unit,
+    onDismissSyncMessages: () -> Unit,
+    protectionContent: @Composable () -> Unit,
+    backupContent: @Composable () -> Unit,
+    importHistoryContent: @Composable () -> Unit,
+) {
+    BackHandler(enabled = mode != GateRecoveryMode.NONE) {
+        val parentMode = when (mode) {
+            GateRecoveryMode.IMPORT_HISTORY -> GateRecoveryMode.BACKUP
+            GateRecoveryMode.BACKUP -> GateRecoveryMode.PROTECTION
+            GateRecoveryMode.PROTECTION, GateRecoveryMode.SYNC_LOGIN, GateRecoveryMode.NONE -> GateRecoveryMode.NONE
+        }
+        onModeChanged(parentMode)
+    }
+
+    when (mode) {
+        GateRecoveryMode.NONE -> ContinuityRecoveryGateScreen(
+            onRecover = { onModeChanged(GateRecoveryMode.PROTECTION) },
+            onStartWithoutData = onStartWithoutData,
+            onSignInToSync = { onModeChanged(GateRecoveryMode.SYNC_LOGIN) },
+        )
+
+        GateRecoveryMode.SYNC_LOGIN -> {
+            LaunchedEffect(syncState.status.authState, syncState.status.lastSyncedAtEpochMs, hasUserData) {
+                if (syncState.status.authState is SyncAuthState.SignedIn) {
+                    onRefreshGate()
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                SyncAccountCard(
+                    uiState = syncState,
+                    onEmailChanged = onEmailChanged,
+                    onPasswordChanged = onPasswordChanged,
+                    onModeSelected = onAuthModeSelected,
+                    onSubmitAuth = onSubmitAuth,
+                    onWifiOnlyToggled = onWifiOnlyToggled,
+                    onSyncNowClicked = onSyncNowClicked,
+                    onSignOutClicked = onSignOutClicked,
+                    onDismissMessages = onDismissSyncMessages,
+                )
+                if (syncState.status.authState is SyncAuthState.SignedIn) {
+                    Button(
+                        onClick = onStartWithoutData,
+                        modifier = Modifier.fillMaxWidth().testTag("gate-sync-continue-button"),
+                    ) {
+                        Text("Continuar a Inicio")
+                    }
+                }
+                OutlinedButton(
+                    onClick = { onModeChanged(GateRecoveryMode.NONE) },
+                    modifier = Modifier.fillMaxWidth().testTag("gate-sync-back-button"),
+                ) {
+                    Text("Volver")
+                }
+            }
+        }
+
+        GateRecoveryMode.PROTECTION -> protectionContent()
+        GateRecoveryMode.BACKUP -> backupContent()
+        GateRecoveryMode.IMPORT_HISTORY -> importHistoryContent()
     }
 }

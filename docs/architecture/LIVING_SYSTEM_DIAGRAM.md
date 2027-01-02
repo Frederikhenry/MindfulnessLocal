@@ -1,6 +1,6 @@
 # Diagrama Vivo del Sistema (Living System Diagram)
 
-> **Última actualización:** Etapa Baseline Profile ART, Smoke Profundo R8 y Release Pipeline `v0.2.0` (sobre Room v3 + UX-10)
+> **Última actualización:** Etapa Corrección de Recuperación Inicial (`ContinuityGateRecoveryFlow`) y Release `v0.2.1` (sobre Room v3 + UX-10)
 > **Regla:** Este archivo debe actualizarse en cada hito para reflejar módulos reales, esquema Room, flujo de sincronización, navegación y estado de avance.
 
 ## 1. Arquitectura Modular y Fronteras Limpias
@@ -66,7 +66,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    GATE["ContinuityGate (Recuperación segura / Primera apertura)"] --> ROOT["AnclaRootScaffold (NavigationBar)"]
+    GATE["ContinuityGate (Recuperar ZIP/Importar o Iniciar sesión Supabase / Empezar sin datos)"] --> ROOT["AnclaRootScaffold (NavigationBar)"]
 
     ROOT --> HOME["Tab 1: Inicio (Celebración, Racha + Escudos de Pausa, Meta/Reto semanal, Cápsula de gratitud, Descubrimiento, CTA + Registrar)"]
     ROOT --> HIST["Tab 2: Historial (Búsqueda, Filtros por origen/técnica/fecha)"]
@@ -101,4 +101,5 @@ flowchart LR
     S8 --> S9["Paso 8: DevOps Release R8 (2.2 MB), Lint 0-Err, Batch Sync 100x & CI ✅ Validado"]
     S9 --> S10["Paso 9: Keystore Release Firmado (APK+AAB), Canal .dev, Prefs Sync 0002 & Smoke R8 ✅ Validado"]
     S10 --> S11["Paso 10: Baseline Profile ART (5.4 KB), Smoke Profundo R8 & Release Pipeline v0.2.0 ✅ Validado"]
+    S11 --> S12["Paso 11: Gate Recuperación ZIP/Sync Fix + Release v0.2.1 & E2E ✅ Validado"]
 ```
