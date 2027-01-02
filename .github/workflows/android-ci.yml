@@ -98,7 +98,7 @@ jobs:
 
   emulator_smoke:
     if: github.event_name == 'workflow_dispatch' && inputs.run_emulator_smoke
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     timeout-minutes: 25
     steps:
       - name: Checkout repository
@@ -113,13 +113,13 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run core:sync and habit/feedback smoke tests on API 30 ATD
+      - name: Run core:sync and habit/feedback smoke tests on ARM64 emulator
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
-          api-level: 30
-          target: aosp_atd
-          arch: x86_64
-          profile: pixel_2
-          emulator-options: -no-snapshot-save -no-audio -no-boot-anim -gpu swiftshader_indirect
+          api-level: 33
+          target: google_apis
+          arch: arm64-v8a
+          profile: pixel_6
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
           disable-animations: true
           script: ./gradlew --console=plain :core:sync:connectedDebugAndroidTest :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=bo.com.fdx.mindfulnesslocal.feature.habits.HabitAndValueUiTest,bo.com.fdx.mindfulnesslocal.feature.feedback.InAppFeedbackUiTest,bo.com.fdx.mindfulnesslocal.feature.context.SettingsSyncAndContextUiTest

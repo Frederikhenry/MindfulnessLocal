@@ -21,7 +21,9 @@
 
 ## Resultados Verificados
 
-- **CI `Android CI` (`772f030`, run `53236360508`):** `python_tools_and_sql_guard` (`success`) + `android_verify` (`success`).
+- **CI `Android CI` (`772f030`, run `53236360508` y `5df770b`, run `53242092842`):** `python_tools_and_sql_guard` (`success`) + `android_verify` (`success`).
+- **GitHub Release `v0.2.0` (`Ancla v0.2.0`, run `53242101225`):** `conclusion: success` con 3 activos publicados y verificados (`app-release.apk` `2,208,522` B, `app-release.aab` `5,773,879` B y `SHA256SUMS.txt` `164` B).
+- **CI `emulator_smoke` (`android-ci.yml`):** migrado a `macos-latest` (`arm64-v8a`, `api-level: 33`, `google_apis`) tras detectar en `ubuntu-26.04` ausencia de `libpulse.so.0` y falta de KVM (`run 53242101676`).
 - **Gradle + Firmas (re-verificado tras cambios de `baseline-prof.txt`, workflows y docs):**
   - `test`, `:core:sync:test`, `:core:data:testDebugUnitTest --rerun-tasks --tests "bo.com.fdx.mindfulnesslocal.data.safety.*"` (`AnclaDataSafetyGuardTest` + `RepoSecurityHygieneTest`), `:app:testDebugUnitTest`, `:app:testReleaseUnitTest`, `:app:lintDebug` (`0` errores), `assembleDebug`, `assembleRelease` (`apksigner verify --print-certs` SHA-256 `1ae85c73...`) y `bundleRelease` (`jarsigner -verify` → `jar verified.`).
 - **Smoke Profundo R8 en Clon Aislado `Ancla_UX9`:** `python .local\run_release_smoke.py` exit `0` (`PID=1482`, `0 FATAL EXCEPTION`, `assets/dexopt/baseline.prof` = `5,412` bytes, `cmd package compile -m speed-profile` = `Success`).
