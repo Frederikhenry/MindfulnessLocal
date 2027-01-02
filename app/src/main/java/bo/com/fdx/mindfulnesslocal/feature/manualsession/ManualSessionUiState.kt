@@ -90,4 +90,5 @@ data class ManualSessionUiState(
         bo.com.fdx.mindfulnesslocal.domain.usecase.ObservationConceptualCategory.BODY_SENSATION,
     val practicePulse: HomePracticePulse = HomePracticePulse(),
     val postSaveAssessmentPrompt: PostSaveAssessmentPrompt? = null,
+    val externalPrefillSource: String? = null,
 )

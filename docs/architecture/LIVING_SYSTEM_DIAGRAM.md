@@ -1,6 +1,6 @@
 # Diagrama Vivo del Sistema (Living System Diagram)
 
-> **Última actualización:** Etapa Corrección de Recuperación Inicial (`ContinuityGateRecoveryFlow`) y Release `v0.2.1` (sobre Room v3 + UX-10)
+> **Última actualización:** Etapa Interoperabilidad (`ancla://` + MCP Stdlib) y Release `v0.3.0` (`versionCode` base `4`, sobre Room v3 + UX-10)
 > **Regla:** Este archivo debe actualizarse en cada hito para reflejar módulos reales, esquema Room, flujo de sincronización, navegación y estado de avance.
 
 ## 1. Arquitectura Modular y Fronteras Limpias
@@ -15,6 +15,10 @@ flowchart LR
     SYNC["core:sync (OkHttp GoTrue/PostgREST/Realtime WS, Wi-Fi Gate, Keystore AuthStore, Worker)"]
     BKP["core:backup (Pure Kotlin: ZIP v1 DTOs, SHA-256, CSV/JSONL)"]
     IMP["core:legacyimport (Pure Kotlin: Package Reader & Deterministic Planner)"]
+
+    EXT["Apps Externas / Voz / Atajos (ancla://register?..., ancla://open?tab=...)"] -.->|"Intent VIEW singleTop (prellenado sin auto-guardar)"| UI
+    MCP["tools/ancla_mcp (Stdlib MCP stdio + Inspector D7 ZIP)"] -.->|"HTTPS + JWT usuario RLS (source=MANUAL)"| SYNC
+    MCP -.->|"Lectura/verificación SHA-256 directa de .zip"| BKP
 
     UI --> DOM
     UI --> MOD
@@ -102,4 +106,5 @@ flowchart LR
     S9 --> S10["Paso 9: Keystore Release Firmado (APK+AAB), Canal .dev, Prefs Sync 0002 & Smoke R8 ✅ Validado"]
     S10 --> S11["Paso 10: Baseline Profile ART (5.4 KB), Smoke Profundo R8 & Release Pipeline v0.2.0 ✅ Validado"]
     S11 --> S12["Paso 11: Gate Recuperación ZIP/Sync Fix + Release v0.2.1 & E2E ✅ Validado"]
+    S12 --> S13["Paso 12: Interoperabilidad ancla:// + Servidor MCP Stdlib & E2E Backup D7 (v0.3.0) ✅ Validado"]
 ```

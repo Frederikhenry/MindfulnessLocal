@@ -68,7 +68,11 @@ import bo.com.fdx.mindfulnesslocal.feature.trash.TrashRoute
 import bo.com.fdx.mindfulnesslocal.feature.trash.TrashViewModel
 
 @Composable
-fun AnclaNavHost(appGraph: AnclaAppGraph) {
+fun AnclaNavHost(
+    appGraph: AnclaAppGraph,
+    pendingExternalRoute: PendingExternalRoute? = null,
+    onExternalRouteConsumed: (Long) -> Unit = {},
+) {
     var destination: AnclaDestination by remember { mutableStateOf(AnclaDestination.Home) }
     var lastHistorySourceFilter: HistorySourceFilter by remember { mutableStateOf(HistorySourceFilter.ALL) }
     var homeMessage: String? by remember { mutableStateOf(null) }
@@ -208,6 +212,37 @@ fun AnclaNavHost(appGraph: AnclaAppGraph) {
                 factory = appGraph.inAppFeedbackViewModelFactory(),
             )
             val feedbackState by feedbackViewModel.uiState.collectAsStateWithLifecycle()
+
+            LaunchedEffect(pendingExternalRoute, manualState.isLoading) {
+                val pending = pendingExternalRoute ?: return@LaunchedEffect
+                when (val route = pending.route) {
+                    is AnclaExternalRoute.RegisterSessionPrefill -> {
+                        if (manualState.isLoading) return@LaunchedEffect
+                        manualSessionViewModel.applyExternalPrefill(
+                            durationMinutes = route.durationMinutes,
+                            techniqueQuery = route.techniqueQuery,
+                            shortNote = route.shortNote,
+                            gratitudeText = route.gratitudeText,
+                            sourceLabel = route.sourceLabel,
+                        )
+                        destination = AnclaDestination.RegisterSession
+                        onExternalRouteConsumed(pending.requestId)
+                    }
+
+                    is AnclaExternalRoute.OpenTab -> {
+                        destination = when (route.tab) {
+                            AnclaRootTab.HOME -> AnclaDestination.Home
+                            AnclaRootTab.HISTORY -> {
+                                lastHistorySourceFilter = HistorySourceFilter.ALL
+                                AnclaDestination.History(HistorySourceFilter.ALL)
+                            }
+                            AnclaRootTab.INSIGHTS -> AnclaDestination.Insights
+                            AnclaRootTab.SETTINGS -> AnclaDestination.Settings
+                        }
+                        onExternalRouteConsumed(pending.requestId)
+                    }
+                }
+            }
 
             fun openFeedbackComposerFrom(triggerMethod: String) {
                 val (capturedCtx, suggestedAreas) = InAppFeedbackRouteCatalog.resolve(

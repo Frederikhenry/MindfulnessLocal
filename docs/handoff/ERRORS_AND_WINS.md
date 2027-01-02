@@ -56,6 +56,10 @@ Este documento conserva la memoria técnica verificada de **MindfulnessLocal / A
 - **Error:** En `AnclaNavHost.kt`, `ContinuityRecoveryGateScreen` solo asignaba `destination = AnclaDestination.Protection(fromRecoveryGate = true)` mientras `continuityGateState.showGate` seguía siendo `true`, de modo que `when { continuityGateState.showGate -> ... else -> ... }` impedía abrir `Protección de datos` y `Copias de seguridad` desde el arranque limpio de un APK `release`.
 - **Solución aplicada:** Refactorizar el flujo inicial en `ContinuityGateRecoveryFlow` (`GateRecoveryMode`: `NONE`, `SYNC_LOGIN`, `PROTECTION`, `BACKUP`, `IMPORT_HISTORY` + `BackHandler`), refrescando también el gate al recibir `lastSyncedAtEpochMs`, validado con `ContinuityGateRecoveryE2ETest` y Smoke R8 en `Ancla_UX9` (`0.2.1`).
 
+### 13. Snackbar de prellenado cubriendo `"Guardar sesión"` y escape de `&` en `adb shell am start`
+- **Error:** Al llegar con prellenado `ancla://`, emitir `userMessage` en `Scaffold(snackbarHost)` superponía el Snackbar 4 s justo sobre el CTA inferior `"Guardar sesión"` tras `.performScrollTo()`, bloqueando toques inmediatos en E2E y UX real; en `adb shell`, pasar `ancla://register?a=1&b=2` sin comillas simples hacía que `/system/bin/sh` partiera el argumento por `&`.
+- **Solución aplicada:** Reemplazar `userMessage` en `applyExternalPrefill` por un banner inline superior no bloqueante (`externalPrefillSource` → `external-prefill-banner` en `ManualSessionScreen`), despejando inmediatamente `"Guardar sesión"`, y envolver la URI entre comillas simples en el comando `adb shell` de `.local/run_release_smoke.py`.
+
 ---
 
 ## Aciertos Arquitectónicos y de Producto
@@ -106,3 +110,7 @@ Este documento conserva la memoria técnica verificada de **MindfulnessLocal / A
 ### 12. Auditoría Pre-Migración de Gate Limpio + Verificación Real de `ancla-sync`
 - **Acierto:** Verificar conteos de solo lectura en `ancla-sync` (`0` filas) y ensayar el gate inicial en emulador R8 (`ContinuityGateRecoveryE2ETest` + `run_release_smoke.py`) antes de cualquier transición en teléfonos reales (`0.2.1`).
 - **Beneficio directo:** Eliminado un dead-end crítico de restauración ZIP en instalaciones nuevas sin tocar ni arriesgar `ancla.db` en `SM_A235M` ni `TECNO_LJ6`.
+
+### 13. Interoperabilidad Externa Limpia (`ancla://` + MCP Stdlib) & Backup E2E Automático (`0.3.0`)
+- **Acierto:** Integrar cronómetros de voz externos mediante intents `ancla://` (`singleTop`, sin temporizador interno ni proveedores SQLite exportados) y servidor MCP 100% stdlib Python 3.11+ (`tools/ancla_mcp`) que valida ZIP D7 en memoria sin extracción temporal ni dependencias de terceros, junto a `BackupRestoreRoundtripE2ETest` (exportación → tamper SHA-256 → restauración atómica + `sync_outbox`) independiente de `DocumentsUI`.
+- **Beneficio directo:** Ecosistema automatizable y auditable de punta a punta manteniendo intacto el contrato `1.0.0`, Room Schema v3 y aislamiento estrictamente seguro (`service_role` bloqueado).

@@ -1,5 +1,6 @@
 package bo.com.fdx.mindfulnesslocal
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,21 +13,55 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import bo.com.fdx.mindfulnesslocal.navigation.AnclaDeepLinkParser
 import bo.com.fdx.mindfulnesslocal.navigation.AnclaNavHost
+import bo.com.fdx.mindfulnesslocal.navigation.PendingExternalRoute
+import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
+    private val pendingExternalRouteFlow = MutableStateFlow<PendingExternalRoute?>(null)
+    private var nextRequestId: Long = 1L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            dispatchDeepLinkIfPresent(intent)
+        }
         val appGraph = (application as AnclaApplication).appGraph
         setContent {
+            val pendingExternalRoute by pendingExternalRouteFlow.collectAsStateWithLifecycle()
             AnclaTheme {
-                AnclaNavHost(appGraph = appGraph)
+                AnclaNavHost(
+                    appGraph = appGraph,
+                    pendingExternalRoute = pendingExternalRoute,
+                    onExternalRouteConsumed = { consumedId ->
+                        if (pendingExternalRouteFlow.value?.requestId == consumedId) {
+                            pendingExternalRouteFlow.value = null
+                        }
+                    },
+                )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        dispatchDeepLinkIfPresent(intent)
+    }
+
+    private fun dispatchDeepLinkIfPresent(intent: Intent?) {
+        val parsed = AnclaDeepLinkParser.parse(intent?.dataString) ?: return
+        pendingExternalRouteFlow.value = PendingExternalRoute(
+            requestId = nextRequestId++,
+            route = parsed,
+        )
     }
 }
 

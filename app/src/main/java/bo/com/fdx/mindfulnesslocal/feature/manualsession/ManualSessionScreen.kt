@@ -1147,6 +1147,23 @@ private fun ManualSessionForm(
             }
         }
 
+        state.externalPrefillSource?.let { source ->
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("external-prefill-banner"),
+            ) {
+                Text(
+                    text = "Sesión prellenada desde $source; revisa y confirma antes de guardar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,

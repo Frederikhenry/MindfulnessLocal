@@ -28,6 +28,7 @@ import bo.com.fdx.mindfulnesslocal.model.SessionAssessment
 import bo.com.fdx.mindfulnesslocal.model.SessionObservation
 import bo.com.fdx.mindfulnesslocal.model.SessionStatus
 import bo.com.fdx.mindfulnesslocal.model.TimePrecision
+import java.text.Normalizer
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -638,6 +639,7 @@ class ManualSessionViewModel(
                             hasMeaningfulUnsavedContent = false,
                             draftSavedAtEpochMs = null,
                             postSaveAssessmentPrompt = prompt,
+                            externalPrefillSource = null,
                             saveError = null,
                             userMessage = "Sesión guardada",
                         )
@@ -770,6 +772,7 @@ class ManualSessionViewModel(
                 showDiscardDraftConfirmation = false,
                 hasMeaningfulUnsavedContent = false,
                 draftSavedAtEpochMs = null,
+                externalPrefillSource = null,
                 saveError = null,
                 userMessage = "Borrador descartado",
             )
@@ -825,6 +828,69 @@ class ManualSessionViewModel(
     fun onApplyFavoriteTechniqueClicked() {
         val favorite = _uiState.value.favoriteTechnique ?: return
         onTechniqueChanged(favorite.id)
+    }
+
+    fun applyExternalPrefill(
+        durationMinutes: Int?,
+        techniqueQuery: String?,
+        shortNote: String?,
+        gratitudeText: String?,
+        sourceLabel: String? = null,
+    ) {
+        _uiState.update { current ->
+            val resolvedDuration = durationMinutes
+                ?.takeIf { it in MinDurationMinutes..MaxDurationMinutes }
+                ?.toString()
+                ?: current.durationMinutes
+            val resolvedTechniqueId = resolveExternalTechniqueId(
+                techniques = current.availableTechniques,
+                query = techniqueQuery,
+            ) ?: current.selectedTechniqueId
+            val resolvedNote = shortNote?.take(MaxNoteCharacters) ?: current.note
+            val resolvedGratitude = gratitudeText ?: current.gratitudeText
+            val resolvedSource = sourceLabel?.takeIf { it.isNotBlank() } ?: "app externa"
+            current.copy(
+                selectedDate = today(),
+                timeMode = ManualSessionTimeMode.JUST_FINISHED,
+                durationMinutes = resolvedDuration,
+                selectedTechniqueId = resolvedTechniqueId,
+                note = resolvedNote,
+                gratitudeText = resolvedGratitude,
+                isReflectionExpanded = current.isReflectionExpanded || !gratitudeText.isNullOrBlank(),
+                durationError = null,
+                noteError = null,
+                techniqueError = null,
+                saveError = null,
+                pendingDraftRecovery = null,
+                externalPrefillSource = resolvedSource,
+                userMessage = null,
+            ).withAdaptiveSnapshot()
+        }
+        onDraftContentPotentiallyChanged(promotePendingDraft = true)
+    }
+
+    private fun resolveExternalTechniqueId(
+        techniques: List<TechniqueUiModel>,
+        query: String?,
+    ): String? {
+        val normalizedQuery = normalizeMatchToken(query) ?: return null
+        techniques.firstOrNull { it.id.value.equals(query?.trim(), ignoreCase = true) }?.let { return it.id.value }
+        techniques.firstOrNull { normalizeMatchToken(it.name) == normalizedQuery }?.let { return it.id.value }
+        return techniques.firstOrNull { item ->
+            val candidate = normalizeMatchToken(item.name) ?: return@firstOrNull false
+            candidate.contains(normalizedQuery) || normalizedQuery.contains(candidate)
+        }?.id?.value
+    }
+
+    private fun normalizeMatchToken(raw: String?): String? {
+        val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val normalized = Normalizer.normalize(trimmed, Normalizer.Form.NFD)
+        return Regex("""\p{M}+""").replace(normalized, "")
+            .lowercase(Locale.ROOT)
+            .replace('_', ' ')
+            .replace('-', ' ')
+            .trim()
+            .takeIf { it.isNotEmpty() }
     }
 
     fun onToggleCategoryExpanded(category: ObservationConceptualCategory) {

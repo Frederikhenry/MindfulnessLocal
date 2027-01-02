@@ -149,3 +149,5 @@ Device validation is allowed only against package `bo.com.fdx.mindfulnesslocal`.
 47. `docs/architecture/ADAPTIVE_PREFERENCES_MODEL.md`
 48. `docs/design/ANCLA_VISUAL_IDENTITY.md`
 49. `docs/validation/STAGE_UX_END_TO_END_VALIDATION.md`
+50. `docs/interop/ANCLA_INTEROP_API_AND_MCP.md`
+51. `docs/validation/STAGE_INTEROP_MCP_E2E_VALIDATION.md`

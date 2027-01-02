@@ -1,0 +1,22 @@
+# Validación de Etapa Interoperabilidad (`ancla://` + MCP) y Automatización E2E (`0.3.0`)
+
+## Alcance Validado
+
+1. **API Inter-App Android (`ancla://` Deep Link Intent)**
+   - [`AnclaDeepLink.kt`](../../app/src/main/java/bo/com/fdx/mindfulnesslocal/navigation/AnclaDeepLink.kt): contrato puro JVM `AnclaDeepLinkParser` para rutas `ancla://register?...`, `ancla://session/new?...` (`minutes`, `durationSeconds` redondeado a `1..1440`, `technique`, `note`, `gratitude`, `source`, eliminando controles ISO) y `ancla://open?tab=home|history|insights|settings` (más alias cortos).
+   - [`AndroidManifest.xml`](../../app/src/main/AndroidManifest.xml), [`MainActivity.kt`](../../app/src/main/java/bo/com/fdx/mindfulnesslocal/MainActivity.kt), [`ManualSessionViewModel.kt`](../../app/src/main/java/bo/com/fdx/mindfulnesslocal/feature/manualsession/ManualSessionViewModel.kt), [`ManualSessionScreen.kt`](../../app/src/main/java/bo/com/fdx/mindfulnesslocal/feature/manualsession/ManualSessionScreen.kt) y [`AnclaNavHost.kt`](../../app/src/main/java/bo/com/fdx/mindfulnesslocal/navigation/AnclaNavHost.kt): soporte `launchMode="singleTop"` frío/tibio con prellenado no destructivo, banner inline superior (`external-prefill-banner`) sin cubrir `Guardar sesión`, sin bypasear `ContinuityRecoveryGate` y sin guardado automático silencioso ni exposición de `ancla.db` a apps externas.
+   - Pruebas JVM [`AnclaDeepLinkParserTest.kt`](../../app/src/test/java/bo/com/fdx/mindfulnesslocal/navigation/AnclaDeepLinkParserTest.kt) y prueba Compose/Room E2E [`DeepLinkInteropE2ETest.kt`](../../app/src/androidTest/java/bo/com/fdx/mindfulnesslocal/navigation/DeepLinkInteropE2ETest.kt).
+2. **Servidor MCP Stdlib & Lector Directo D7 (`tools/ancla_mcp`)**
+   - Paquete Python `>= 3.11` sin dependencias externas en tiempo de ejecución ([`tools/ancla_mcp`](../../tools/ancla_mcp/README.md)) con servidor stdio JSON-RPC 2.0 (`ancla_inspect_backup_zip` sin extracción temporal, `ancla_build_session_deeplink`, `ancla_log_session`, `ancla_list_recent_sessions`, `ancla_get_habit_pulse`, `ancla_update_preferences`).
+   - Guardias de seguridad fail-closed: bloqueo de `service_role` / `sb_secret_*`, exigencia de `https://` remoto (`localhost` solo para pruebas locales), respeto estricto a enum Android `source = "MANUAL"` y contrato `DATE_TIME` / `DATE_ONLY` (`1.0.0`).
+   - Cobertura [`test_ancla_mcp.py`](../../tools/ancla_mcp/tests/test_ancla_mcp.py) conectada en [`tools/run_python_tools_tests.ps1`](../../tools/run_python_tools_tests.ps1) y en [`.github/workflows/android-ci.yml`](../../.github/workflows/android-ci.yml).
+3. **Automatización E2E Sin Pasos Manuales (`BackupRestoreRoundtripE2ETest` & R8 Smoke `0.3.0`)**
+   - [`BackupRestoreRoundtripE2ETest.kt`](../../app/src/androidTest/java/bo/com/fdx/mindfulnesslocal/feature/backup/BackupRestoreRoundtripE2ETest.kt): exportación real a ZIP D7 v1, inspección in-memory de las `21` entradas sin descomprimir en disco, rechazo por alteración (`BackupErrorCode.ChecksumMismatch`), respaldo preventivo de seguridad y restauración atómica en Room verificando encolado completo en `sync_outbox`.
+   - Smoke R8 en `.local/run_release_smoke.py` ampliado con disparo real `adb shell am start -W -a android.intent.action.VIEW` sobre `ancla://register?...` en caliente y guardado/listado en `Historial`.
+
+## Resultados Verificados (`0.3.0`, `versionCode = 4`)
+
+- **Gate Gradle Completo + Seguridad + Firmas:** `458` tareas ejecutadas PASS (`:core:data:testDebugUnitTest --tests "*.data.safety.*"`, `test`, `:core:sync:test`, `:app:testDebugUnitTest`, `:app:testReleaseUnitTest`, `:app:lintDebug`, `assembleDebug`, `assembleDev`, `assembleRelease`, `bundleRelease`), `apksigner verify` SHA-256 `1ae85c73...`, `jarsigner -verify` → `jar verified.`, y `assets/dexopt/baseline.prof` (`5,383` bytes).
+- **Smoke Profundo R8 en Clon Aislado `Ancla_UX9`:** `.local\run_release_smoke.py` PASS (`ContinuityRecoveryGate`, guardado `5 min`, `ancla://register?minutes=12&technique=respiracion&note=VozTimerR8&source=VoiceTimer`, `Historial`, `Análisis`, `BackupRestoreScreen`, `Feedback` JSON, `PID=1464`, `0 FATAL EXCEPTION`).
+- **Suites Conectadas en `Ancla_UX9`:** `:core:sync:connectedDebugAndroidTest` (**4 / 4 PASS**) + `:app:connectedDebugAndroidTest` (12 suites incluyendo `DeepLinkInteropE2ETest` y `BackupRestoreRoundtripE2ETest`: **59 / 59 PASS**, `0 skipped`, `0 failed`).
+- **Suites Python (`tools/run_python_tools_tests.ps1`):** `tools/legacy_import/tests` (`11/11`), `tools/analysis/tests` (`11/11`) y `tools/ancla_mcp/tests` (`5/5`).

@@ -1,0 +1,22 @@
+[project]
+name = "ancla-mcp"
+version = "0.1.0"
+requires-python = ">=3.11"
+description = "Lightweight stdlib MCP stdio server, RLS-authenticated Supabase client, D7 backup ZIP inspector, and ancla:// deep-link builder for Ancla."
+dependencies = []
+
+[project.scripts]
+ancla-mcp = "ancla_mcp.server:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
