@@ -21,9 +21,9 @@
 
 ## Resultados Verificados
 
-- **CI `Android CI` (`772f030`, run `53236360508` y `5df770b`, run `53242092842`):** `python_tools_and_sql_guard` (`success`) + `android_verify` (`success`).
+- **CI `Android CI` (`772f030` run `53236360508`, `5df770b` run `53242092842`, `458c0dc` run `53246219785`):** `python_tools_and_sql_guard` (`success`) + `android_verify` (`success`).
 - **GitHub Release `v0.2.0` (`Ancla v0.2.0`, run `53242101225`):** `conclusion: success` con 3 activos publicados y verificados (`app-release.apk` `2,208,522` B, `app-release.aab` `5,773,879` B y `SHA256SUMS.txt` `164` B).
-- **CI `emulator_smoke` (`android-ci.yml`):** configurado sobre `ubuntu-24.04` con `libpulse0 libgl1`, permisos KVM y `ReactiveCircus/android-emulator-runner@v2` (`api-level: 30`, `aosp_atd`, `x86_64`, `-no-metrics`) tras verificar que `ubuntu-26.04` carecía de `libpulse.so.0` (`run 53242101676`) y `macos-latest` ARM64 reportó `HVF error: HV_UNSUPPORTED` (`run 53243589970`).
+- **CI `emulator_smoke` (`458c0dc`, run `53246220528` en `ubuntu-24.04`):** `conclusion: success` (`4m11s`) con `libpulse0 libgl1`, permisos KVM y `ReactiveCircus/android-emulator-runner@v2` (`api-level: 30`, `aosp_atd`, `x86_64`, `-no-metrics`): `:core:sync:connectedDebugAndroidTest` (**4 / 4 PASS**) + `:app:connectedDebugAndroidTest` (`HabitAndValueUiTest`, `InAppFeedbackUiTest`, `SettingsSyncAndContextUiTest`: **9 / 9 PASS**).
 - **Gradle + Firmas (re-verificado tras cambios de `baseline-prof.txt`, workflows y docs):**
   - `test`, `:core:sync:test`, `:core:data:testDebugUnitTest --rerun-tasks --tests "bo.com.fdx.mindfulnesslocal.data.safety.*"` (`AnclaDataSafetyGuardTest` + `RepoSecurityHygieneTest`), `:app:testDebugUnitTest`, `:app:testReleaseUnitTest`, `:app:lintDebug` (`0` errores), `assembleDebug`, `assembleRelease` (`apksigner verify --print-certs` SHA-256 `1ae85c73...`) y `bundleRelease` (`jarsigner -verify` → `jar verified.`).
 - **Smoke Profundo R8 en Clon Aislado `Ancla_UX9`:** `python .local\run_release_smoke.py` exit `0` (`PID=1482`, `0 FATAL EXCEPTION`, `assets/dexopt/baseline.prof` = `5,412` bytes, `cmd package compile -m speed-profile` = `Success`).
