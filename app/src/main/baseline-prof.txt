@@ -1,0 +1,16 @@
+# Static ART Baseline Profile rules for Ancla cold startup and hot UX-10 paths.
+HSPLbo/com/fdx/mindfulnesslocal/AnclaApplication;->**(**)**
+HSPLbo/com/fdx/mindfulnesslocal/MainActivity;->**(**)**
+HSPLbo/com/fdx/mindfulnesslocal/di/AnclaAppGraph**;->**(**)**
+HSPLbo/com/fdx/mindfulnesslocal/navigation/**;->**(**)**
+HSPLbo/com/fdx/mindfulnesslocal/feature/manualsession/**;->**(**)**
+HSPLbo/com/fdx/mindfulnesslocal/feature/habits/**;->**(**)**
+HSPLbo/com/fdx/mindfulnesslocal/feature/history/**;->**(**)**
+HSPLbo/com/fdx/mindfulnesslocal/feature/insights/**;->**(**)**
+HSPLbo/com/fdx/mindfulnesslocal/feature/settings/**;->**(**)**
+HSPLbo/com/fdx/mindfulnesslocal/feature/feedback/**;->**(**)**
+HSPLbo/com/fdx/mindfulnesslocal/feature/backup/**;->**(**)**
+HSPLbo/com/fdx/mindfulnesslocal/sync/**;->**(**)**
+HSPLbo/com/fdx/mindfulnesslocal/domain/usecases/ComputeHabitAndValueUseCase**;->**(**)**
+HSPLbo/com/fdx/mindfulnesslocal/database/**;->**(**)**
+HSPLbo/com/fdx/mindfulnesslocal/data/**;->**(**)**

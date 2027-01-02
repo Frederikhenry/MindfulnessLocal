@@ -48,6 +48,10 @@ Este documento conserva la memoria técnica verificada de **MindfulnessLocal / A
 - **Error:** Un archivo `keystore.properties` escrito en Windows con BOM UTF-8 (`0xEF 0xBB 0xBF`) anteponía `\uFEFF` a la primera clave (`ANCLA_KEYSTORE_PATH`) al leerse con `Properties.load()`, y las lecturas directas de `java.io.File` no invalidaban `org.gradle.configuration-cache=true`, produciendo en silencio `app-release-unsigned.apk` y `.aab` sin firma.
 - **Solución aplicada:** Leer `local.properties` y `keystore.properties` mediante `providers.fileContents(...).asText.orNull?.removePrefix("\uFEFF")` más `providers.environmentVariable(...)` en `app/build.gradle.kts`, guardar `keystore.properties` sin BOM y verificar siempre la salida real con `apksigner verify --print-certs` y `jarsigner -verify`.
 
+### 11. `jarsigner -verify` sale `0` con `.aab` sin firma y nodos `[0,0][0,0]` / `DocumentsUI` en UIAutomator
+- **Error:** `jarsigner -verify <file>.aab` imprime `jar is unsigned.` pero retorna código de salida `0` si no se comprueba su texto; adicionalmente, en pruebas UIAutomator sobre Compose (`NavigationBarItem`), nodos semánticos con bounds `[0,0][0,0]` pueden aparecer antes que el contenedor pulsable, y `DocumentsUI` bloquea `uiautomator dump` esperando idle de miniaturas.
+- **Solución aplicada:** En `.github/workflows/release.yml`, exigir `jarsigner -verify "$aab" | grep -q "jar verified."` más `apksigner verify --print-certs`; en `.local/run_release_smoke.py`, filtrar bounds sin área y subir al ancestro pulsable, verificando persistencia Room + `Feedback` `kotlinx.serialization` sin colgar el dump en `DocumentsUI`.
+
 ---
 
 ## Aciertos Arquitectónicos y de Producto
@@ -90,3 +94,7 @@ Este documento conserva la memoria técnica verificada de **MindfulnessLocal / A
 ### 10. Producción Firmada R8, Canal `.dev` Paralelo, Preferencias Portables (`0002`) y Tooling Python Aislado
 - **Acierto:** Firmar `app-release.apk` (`2.21 MB`) y `app-release.aab` (`5.77 MB`) desde `private/` + `keystore.properties` (sin riesgo sobre `ancla.db` gracias al protocolo guiado `ReleaseMigrationReadinessCard` + variante paralela `.dev`), extender Supabase con `public.user_preferences` (RLS estricto, 0 alertas de seguridad, fallback silencioso ante HTTP 404 para entornos sin `0002`) solo para `weeklyGoalDays` y `showGratitudeCapsuleOnHome` (sin tocar Room v3 ni alarmas locales), y aislar `tools/legacy_import` + `tools/analysis` (`Pillow` + `tzdata`) mediante `tools/run_python_tools_tests.ps1`.
 - **Beneficio directo:** Smoke test de `app-release.apk` minificado con R8 verificado sin excepciones en `Ancla_UX9` (`PID` activo, Room + Kotlinx Serialization + UI Feedback operativos), suite conectada completa en verde y cero dependencias globales contaminando el equipo.
+
+### 11. Baseline Profile Estático ART (`baseline-prof.txt`) + Gate Completo GitHub Release
+- **Acierto:** Añadir `app/src/main/baseline-prof.txt` compilado en `assets/dexopt/baseline.prof` (`5,412` bytes) con verificación `cmd package compile -m speed-profile -f` en `Ancla_UX9`, junto a secretos/variables GitHub cargados por stdin (sin exponerlos en Git/consola) y `ANCLA_VERSION_CODE = run_number + 1` en `.github/workflows/release.yml`.
+- **Beneficio directo:** Arranque y rutas calientes UX-10 precompiladas en modo release R8, sin riesgos de downgrade de versión ni publicación accidental de artefactos sin firma en `v*.*.*`.

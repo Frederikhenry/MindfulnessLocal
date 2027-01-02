@@ -36,6 +36,9 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --console=plain test :core:sync:test :core:data:test :app:testDebugUnitTest :app:lintDebug assembleDebug assembleDev assembleRelease testReleaseUnitTest
+          for apk in app/build/outputs/apk/release/*.apk; do
+            unzip -l "$apk" | grep -q "assets/dexopt/baseline.prof"
+          done
 
       - name: Upload build & lint artifacts
         if: always()
@@ -119,4 +122,4 @@ jobs:
           profile: pixel_2
           emulator-options: -no-snapshot-save -no-audio -no-boot-anim -gpu swiftshader_indirect
           disable-animations: true
-          script: ./gradlew --console=plain :core:sync:connectedDebugAndroidTest :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=bo.com.fdx.mindfulnesslocal.feature.habits.HabitAndValueUiTest,bo.com.fdx.mindfulnesslocal.feature.feedback.InAppFeedbackUiTest
+          script: ./gradlew --console=plain :core:sync:connectedDebugAndroidTest :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=bo.com.fdx.mindfulnesslocal.feature.habits.HabitAndValueUiTest,bo.com.fdx.mindfulnesslocal.feature.feedback.InAppFeedbackUiTest,bo.com.fdx.mindfulnesslocal.feature.context.SettingsSyncAndContextUiTest

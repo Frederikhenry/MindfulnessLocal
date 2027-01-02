@@ -65,8 +65,27 @@ jobs:
           if [[ "$TAG_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             export ANCLA_VERSION_NAME="$TAG_NAME"
           fi
-          export ANCLA_VERSION_CODE="${{ github.run_number }}"
+          RUN_NUM=${{ github.run_number }}
+          export ANCLA_VERSION_CODE=$(( RUN_NUM + 1 ))
+          echo "Release versionName=${ANCLA_VERSION_NAME:-0.2.0} versionCode=$ANCLA_VERSION_CODE"
           ./gradlew --console=plain test :core:sync:test :core:data:test :app:testDebugUnitTest :app:lintDebug assembleRelease bundleRelease testReleaseUnitTest
+
+      - name: Verify Baseline Profile and release signatures
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          for apk in app/build/outputs/apk/release/*.apk; do
+            unzip -l "$apk" | grep -q "assets/dexopt/baseline.prof"
+            if [[ "${{ steps.signing.outputs.signed }}" == "true" ]]; then
+              APKSIGNER=$(find "$SDK_DIR/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
+              test -n "$APKSIGNER"
+              "$APKSIGNER" verify --print-certs "$apk"
+            fi
+          done
+          for aab in app/build/outputs/bundle/release/*.aab; do
+            if [[ "${{ steps.signing.outputs.signed }}" == "true" ]]; then
+              jarsigner -verify "$aab" | tee /dev/stderr | grep -q "jar verified."
+            fi
+          done
 
       - name: Generate SHA-256 checksums
         run: |
