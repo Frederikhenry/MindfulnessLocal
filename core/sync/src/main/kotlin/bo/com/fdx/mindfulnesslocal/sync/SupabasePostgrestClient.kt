@@ -172,6 +172,26 @@ class SupabasePostgrestClient(
     fun pullTombstones(accessToken: String, sinceCursor: String?): List<RemoteSyncTombstoneDto> =
         pullPaged(accessToken, "sync_tombstones", sinceCursor, "server_updated_at.asc,id.asc") { SyncJson.decodeFromString(it) }
 
+    fun pullUserPreferences(accessToken: String): RemoteUserPreferencesDto? = try {
+        val url = "${config.normalizedUrl}/rest/v1/user_preferences?select=*&limit=1"
+        val body = executeGet(accessToken, url)
+        SyncJson.decodeFromString<List<RemoteUserPreferencesDto>>(body).firstOrNull()
+    } catch (ex: SupabaseApiException) {
+        if (ex.statusCode == 404) null else throw ex
+    }
+
+    fun upsertUserPreferences(accessToken: String, dto: RemoteUserPreferencesDto): Boolean = try {
+        upsertJson(
+            accessToken = accessToken,
+            table = "user_preferences",
+            onConflict = "user_id",
+            json = SyncJson.encodeToString(dto),
+        )
+        true
+    } catch (ex: SupabaseApiException) {
+        if (ex.statusCode == 404) false else throw ex
+    }
+
     private inline fun <T> pullPaged(
         accessToken: String,
         table: String,

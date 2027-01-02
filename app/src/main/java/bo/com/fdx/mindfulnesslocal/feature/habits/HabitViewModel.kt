@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import bo.com.fdx.mindfulnesslocal.domain.result.DataResult
+import bo.com.fdx.mindfulnesslocal.domain.sync.SyncRepository
 import bo.com.fdx.mindfulnesslocal.domain.time.TimeProvider
 import bo.com.fdx.mindfulnesslocal.domain.usecase.ComputeHabitAndValueUseCase
 import bo.com.fdx.mindfulnesslocal.domain.usecase.HabitAndValueSnapshot
@@ -61,6 +62,7 @@ class HabitViewModel(
     private val timeProvider: TimeProvider,
     private val zoneId: ZoneId,
     private val workDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val syncRepository: SyncRepository? = null,
 ) : ViewModel() {
 
     private val prefsFlow = MutableStateFlow(preferencesStore.read())
@@ -152,17 +154,47 @@ class HabitViewModel(
                     }
                 }
         }
+
+        syncRepository?.let { repo ->
+            viewModelScope.launch {
+                repo.observeSyncedHabitPreferences()
+                    .catch { throwable ->
+                        if (throwable is CancellationException) throw throwable
+                    }
+                    .collect { remote ->
+                        if (remote != null) {
+                            val current = prefsFlow.value
+                            if (remote.updatedAtEpochMs > current.updatedAtEpochMs) {
+                                val merged = current.copy(
+                                    weeklyGoalDays = remote.weeklyGoalDays,
+                                    showGratitudeCapsuleOnHome = remote.showGratitudeCapsuleOnHome,
+                                    updatedAtEpochMs = remote.updatedAtEpochMs,
+                                ).normalized()
+                                if (merged != current) {
+                                    prefsFlow.value = merged
+                                    withContext(workDispatcher) {
+                                        preferencesStore.save(merged)
+                                    }
+                                }
+                            }
+                        }
+                    }
+            }
+        }
     }
 
     fun onWeeklyGoalSelected(days: Int) {
-        updatePreferences {
+        val nowMs = timeProvider.now().toEpochMilli()
+        val updated = updatePreferences {
             it.copy(
                 weeklyGoalDays = days.coerceIn(
                     ComputeHabitAndValueUseCase.MIN_WEEKLY_GOAL_DAYS,
                     ComputeHabitAndValueUseCase.MAX_WEEKLY_GOAL_DAYS,
                 ),
+                updatedAtEpochMs = nowMs,
             )
         }
+        publishPortablePreferences(updated)
     }
 
     fun onDailyReminderToggled(enabled: Boolean) {
@@ -198,8 +230,24 @@ class HabitViewModel(
     }
 
     fun onShowGratitudeCapsuleChanged(enabled: Boolean) {
-        updatePreferences {
-            it.copy(showGratitudeCapsuleOnHome = enabled)
+        val nowMs = timeProvider.now().toEpochMilli()
+        val updated = updatePreferences {
+            it.copy(
+                showGratitudeCapsuleOnHome = enabled,
+                updatedAtEpochMs = nowMs,
+            )
+        }
+        publishPortablePreferences(updated)
+    }
+
+    private fun publishPortablePreferences(prefs: HabitPreferences) {
+        val repo = syncRepository ?: return
+        viewModelScope.launch(workDispatcher) {
+            repo.publishSyncedHabitPreferences(
+                weeklyGoalDays = prefs.weeklyGoalDays,
+                showGratitudeCapsuleOnHome = prefs.showGratitudeCapsuleOnHome,
+                updatedAtEpochMs = prefs.updatedAtEpochMs,
+            )
         }
     }
 
@@ -241,6 +289,7 @@ class HabitViewModelFactory(
     private val timeProvider: TimeProvider,
     private val zoneId: ZoneId,
     private val workDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val syncRepository: SyncRepository? = null,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -255,6 +304,7 @@ class HabitViewModelFactory(
                 timeProvider = timeProvider,
                 zoneId = zoneId,
                 workDispatcher = workDispatcher,
+                syncRepository = syncRepository,
             ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

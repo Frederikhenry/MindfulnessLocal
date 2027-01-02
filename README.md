@@ -41,7 +41,7 @@ The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`. Witho
 
 ### Enabling Optional Real-Time Supabase Sync
 
-1. Create a free Supabase project and run [`supabase/migrations/0001_ancla_sync_schema.sql`](supabase/migrations/0001_ancla_sync_schema.sql) in the SQL Editor (see [`supabase/README.md`](supabase/README.md)).
+1. Create a free Supabase project and run [`supabase/migrations/0001_ancla_sync_schema.sql`](supabase/migrations/0001_ancla_sync_schema.sql) and [`supabase/migrations/0002_ancla_user_preferences.sql`](supabase/migrations/0002_ancla_user_preferences.sql) in the SQL Editor (see [`supabase/README.md`](supabase/README.md)).
 2. Enable **Email** provider under **Authentication -> Providers**.
 3. Add **only** your public project URL and publishable key to your gitignored `local.properties`:
    ```properties
@@ -70,7 +70,7 @@ For instrumented tests, follow the hardware and synthetic-data isolation rules i
 - Data contract version: `1.0.0`
 - App version: `0.2.0` (`versionCode` parameterized via `ANCLA_VERSION_CODE`, release R8 + optional `keystore.properties` signing)
 - Database schema version: `3`
-- Latest validation ledger: [`docs/validation/STAGE_DEVOPS_SCALABILITY_VALIDATION.md`](docs/validation/STAGE_DEVOPS_SCALABILITY_VALIDATION.md) (previos: [`STAGE_INAPP_FEEDBACK_VALIDATION.md`](docs/validation/STAGE_INAPP_FEEDBACK_VALIDATION.md), [`STAGE_HABITS_VALUE_VALIDATION.md`](docs/validation/STAGE_HABITS_VALUE_VALIDATION.md))
+- Latest validation ledger: [`docs/validation/STAGE_SIGNED_RELEASE_PREFS_VALIDATION.md`](docs/validation/STAGE_SIGNED_RELEASE_PREFS_VALIDATION.md) (previos: [`STAGE_DEVOPS_SCALABILITY_VALIDATION.md`](docs/validation/STAGE_DEVOPS_SCALABILITY_VALIDATION.md), [`STAGE_INAPP_FEEDBACK_VALIDATION.md`](docs/validation/STAGE_INAPP_FEEDBACK_VALIDATION.md), [`STAGE_HABITS_VALUE_VALIDATION.md`](docs/validation/STAGE_HABITS_VALUE_VALIDATION.md))
 - Database name: `ancla.db`, stored only inside the `bo.com.fdx.mindfulnesslocal` sandbox when opened by the app.
 - Domain boundary: repository APIs expose domain models and domain aggregates, not DAO or Room entities.
 - First product flow: manual completed session registration (D1/D1-UX), initial technique catalog management, minimal session lifecycle, searchable active-session history (with manual/imported/restored origin filtering), and optional before/after detail assessments through Compose, ViewModels, domain use cases, repositories, Room, and `ancla.db`.

@@ -129,6 +129,7 @@ class SupabaseRealtimeClient(
             "session_observations",
             "session_tags",
             "sync_tombstones",
+            "user_preferences",
         )
         val changesArray = buildJsonArray {
             tables.forEach { table ->

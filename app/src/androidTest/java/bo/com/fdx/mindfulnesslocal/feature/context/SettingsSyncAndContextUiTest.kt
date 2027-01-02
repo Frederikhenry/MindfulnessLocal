@@ -173,6 +173,9 @@ class SettingsSyncAndContextUiTest {
         assertEquals(false, wifiToggledTo)
         assertTrue(syncedNow)
         assertTrue(signedOut)
+
+        composeRule.onNodeWithTag("settings-release-migration-card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings-migration-backup-button").performScrollTo().assertIsDisplayed()
     }
 
     @Test

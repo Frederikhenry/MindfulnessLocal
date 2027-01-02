@@ -3,6 +3,10 @@ name = "ancla-analysis"
 version = "0.1.0"
 requires-python = ">=3.11"
 description = "Read-only deterministic local usage analyzer and privacy-sanitizing reporter for isolated Ancla databases and portable backups."
+dependencies = [
+    "Pillow>=10.0.0",
+    "tzdata>=2024.1; sys_platform == 'win32'",
+]
 
 [build-system]
 requires = ["setuptools>=68"]

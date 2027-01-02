@@ -7,27 +7,29 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-val localProps = Properties().apply {
-    val file = rootProject.file("local.properties")
-    if (file.exists()) {
-        file.inputStream().use { load(it) }
+fun loadRootPropertiesViaProvider(fileName: String): Properties = Properties().apply {
+    val text = providers
+        .fileContents(rootProject.layout.projectDirectory.file(fileName))
+        .asText
+        .orNull
+        ?.removePrefix("\uFEFF")
+    if (!text.isNullOrBlank()) {
+        load(text.reader())
     }
 }
 
-val keystoreProps = Properties().apply {
-    val file = rootProject.file("keystore.properties")
-    if (file.exists()) {
-        file.inputStream().use { load(it) }
-    }
-}
+val localProps = loadRootPropertiesViaProvider("local.properties")
+val keystoreProps = loadRootPropertiesViaProvider("keystore.properties")
 
 fun readSyncConfigProperty(key: String): String {
-    val raw = localProps.getProperty(key) ?: System.getenv(key) ?: ""
+    val raw = localProps.getProperty(key) ?: providers.environmentVariable(key).orNull ?: ""
     return raw.trim().replace("\\", "\\\\").replace("\"", "\\\"")
 }
 
 fun readReleaseProp(key: String): String? =
-    (providers.gradleProperty(key).orNull ?: keystoreProps.getProperty(key) ?: System.getenv(key))
+    (providers.gradleProperty(key).orNull
+        ?: keystoreProps.getProperty(key)
+        ?: providers.environmentVariable(key).orNull)
         ?.trim()
         ?.takeIf { it.isNotEmpty() }
 
@@ -91,6 +93,13 @@ android {
             initWith(getByName("debug"))
             applicationIdSuffix = ".continuitytest"
             versionNameSuffix = "-continuity-test"
+            isDebuggable = true
+            matchingFallbacks += listOf("debug")
+        }
+        create("dev") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
             isDebuggable = true
             matchingFallbacks += listOf("debug")
         }

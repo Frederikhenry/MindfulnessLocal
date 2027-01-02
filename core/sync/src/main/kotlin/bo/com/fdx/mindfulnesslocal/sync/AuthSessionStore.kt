@@ -138,6 +138,9 @@ class AndroidKeystoreAuthSessionStore(
 @Serializable
 data class SyncPreferences(
     val networkPolicy: SyncNetworkPolicy = SyncNetworkPolicy.REALTIME_ALWAYS,
+    val pendingHabitWeeklyGoalDays: Int? = null,
+    val pendingShowGratitudeCapsule: Boolean? = null,
+    val pendingHabitUpdatedAtEpochMs: Long? = null,
 )
 
 interface SyncPreferencesStore {

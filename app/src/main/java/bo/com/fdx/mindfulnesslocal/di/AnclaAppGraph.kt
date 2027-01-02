@@ -220,6 +220,7 @@ class AnclaAppGraph(
             timeProvider = timeProvider,
             zoneId = zoneId,
             workDispatcher = Dispatchers.IO,
+            syncRepository = syncManager,
         )
 
     fun legacyImportViewModelFactory(): LegacyImportViewModelFactory =

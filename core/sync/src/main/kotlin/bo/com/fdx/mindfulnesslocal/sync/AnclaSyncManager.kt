@@ -10,6 +10,8 @@ import bo.com.fdx.mindfulnesslocal.domain.sync.SyncNetworkPolicy
 import bo.com.fdx.mindfulnesslocal.domain.sync.SyncRepository
 import bo.com.fdx.mindfulnesslocal.domain.sync.SyncSignUpResult
 import bo.com.fdx.mindfulnesslocal.domain.sync.SyncStatusSnapshot
+import bo.com.fdx.mindfulnesslocal.domain.sync.SyncedHabitPreferences
+import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.decodeFromJsonElement
 
 class AnclaSyncManager(
     private val config: SupabaseConfig,
@@ -48,6 +51,18 @@ class AnclaSyncManager(
     private val isSyncingFlow = MutableStateFlow(false)
     private val lastErrorFlow = MutableStateFlow<String?>(null)
     private val lastSyncedEpochFlow = MutableStateFlow<Long?>(null)
+    private val syncedHabitPreferencesFlow = MutableStateFlow<SyncedHabitPreferences?>(
+        prefsFlow.value.let { prefs ->
+            val goal = prefs.pendingHabitWeeklyGoalDays
+            val capsule = prefs.pendingShowGratitudeCapsule
+            val ts = prefs.pendingHabitUpdatedAtEpochMs
+            if (goal != null && capsule != null && ts != null) {
+                SyncedHabitPreferences(goal, capsule, ts)
+            } else {
+                null
+            }
+        },
+    )
 
     private val statusFlow: Flow<SyncStatusSnapshot> = combine(
         authSessionFlow,
@@ -112,7 +127,14 @@ class AnclaSyncManager(
             realtimeClient.events.collect { event ->
                 runCatching {
                     syncMutex.withLock {
-                        mergeEngine.applyRealtimeEvent(event)
+                        if (event.table == "user_preferences" && event.eventType != "DELETE") {
+                            event.record?.let { record ->
+                                val dto = SyncJson.decodeFromJsonElement<RemoteUserPreferencesDto>(record)
+                                applyRemoteUserPreferences(dto)
+                            }
+                        } else {
+                            mergeEngine.applyRealtimeEvent(event)
+                        }
                         lastSyncedEpochFlow.value = nowEpochMs()
                         lastErrorFlow.value = null
                     }
@@ -122,6 +144,35 @@ class AnclaSyncManager(
     }
 
     override fun observeSyncStatus(): Flow<SyncStatusSnapshot> = statusFlow
+
+    override fun observeSyncedHabitPreferences(): Flow<SyncedHabitPreferences?> = syncedHabitPreferencesFlow
+
+    override suspend fun publishSyncedHabitPreferences(
+        weeklyGoalDays: Int,
+        showGratitudeCapsuleOnHome: Boolean,
+        updatedAtEpochMs: Long,
+    ): DataResult<Unit> = withContext(ioDispatcher) {
+        val nextPrefs = prefsFlow.value.copy(
+            pendingHabitWeeklyGoalDays = weeklyGoalDays.coerceIn(3, 7),
+            pendingShowGratitudeCapsule = showGratitudeCapsuleOnHome,
+            pendingHabitUpdatedAtEpochMs = updatedAtEpochMs.coerceAtLeast(0L),
+        )
+        preferencesStore.write(nextPrefs)
+        prefsFlow.value = nextPrefs
+        syncedHabitPreferencesFlow.value = SyncedHabitPreferences(
+            weeklyGoalDays = nextPrefs.pendingHabitWeeklyGoalDays!!,
+            showGratitudeCapsuleOnHome = nextPrefs.pendingShowGratitudeCapsule!!,
+            updatedAtEpochMs = nextPrefs.pendingHabitUpdatedAtEpochMs!!,
+        )
+
+        val session = authSessionFlow.value
+        val network = connectivitySource.refreshNow()
+        if (config.isConfigured && session != null && network.isSyncAllowed(nextPrefs.networkPolicy)) {
+            syncInternal()
+        } else {
+            DataResult.Success(Unit)
+        }
+    }
 
     override suspend fun signInWithEmail(
         email: String,
@@ -212,6 +263,14 @@ class AnclaSyncManager(
         authSessionFlow.value = null
         lastErrorFlow.value = null
         lastSyncedEpochFlow.value = null
+        syncedHabitPreferencesFlow.value = null
+        val clearedPrefs = prefsFlow.value.copy(
+            pendingHabitWeeklyGoalDays = null,
+            pendingShowGratitudeCapsule = null,
+            pendingHabitUpdatedAtEpochMs = null,
+        )
+        preferencesStore.write(clearedPrefs)
+        prefsFlow.value = clearedPrefs
         mergeEngine.clearSyncBinding()
         if (previous != null) {
             authClient.signOutBestEffort(previous.accessToken)
@@ -295,11 +354,13 @@ class AnclaSyncManager(
                 try {
                     mergeEngine.pushPendingMutations(activeSession.userId, activeSession.accessToken)
                     mergeEngine.pullIncremental(activeSession.accessToken)
+                    syncUserPreferencesLocked(activeSession.userId, activeSession.accessToken)
                 } catch (apiEx: SupabaseApiException) {
                     if (!apiEx.isUnauthorized) throw apiEx
                     activeSession = refreshAndPersist(activeSession.refreshToken)
                     mergeEngine.pushPendingMutations(activeSession.userId, activeSession.accessToken)
                     mergeEngine.pullIncremental(activeSession.accessToken)
+                    syncUserPreferencesLocked(activeSession.userId, activeSession.accessToken)
                 }
                 lastErrorFlow.value = null
                 lastSyncedEpochFlow.value = nowEpochMs()
@@ -327,6 +388,50 @@ class AnclaSyncManager(
             return session
         }
         return refreshAndPersist(session.refreshToken)
+    }
+
+    private fun syncUserPreferencesLocked(userId: String, accessToken: String) {
+        val currentPrefs = prefsFlow.value
+        val remote = runCatching { postgrestClient.pullUserPreferences(accessToken) }.getOrNull()
+        val remoteEpoch = remote?.updatedAt?.let { raw ->
+            runCatching { Instant.parse(normalizePgTimestamp(raw)).toEpochMilli() }.getOrNull()
+        } ?: 0L
+
+        val pendingGoal = currentPrefs.pendingHabitWeeklyGoalDays
+        val pendingCapsule = currentPrefs.pendingShowGratitudeCapsule
+        val pendingTs = currentPrefs.pendingHabitUpdatedAtEpochMs
+
+        if (pendingGoal != null && pendingCapsule != null && pendingTs != null && pendingTs >= remoteEpoch) {
+            val dto = RemoteUserPreferencesDto(
+                userId = userId,
+                weeklyGoalDays = pendingGoal,
+                showGratitudeCapsule = pendingCapsule,
+                updatedAt = Instant.ofEpochMilli(pendingTs).toString(),
+            )
+            val pushed = runCatching { postgrestClient.upsertUserPreferences(accessToken, dto) }.getOrDefault(false)
+            if (pushed) {
+                val cleared = prefsFlow.value.copy(
+                    pendingHabitWeeklyGoalDays = null,
+                    pendingShowGratitudeCapsule = null,
+                    pendingHabitUpdatedAtEpochMs = null,
+                )
+                preferencesStore.write(cleared)
+                prefsFlow.value = cleared
+                syncedHabitPreferencesFlow.value = SyncedHabitPreferences(pendingGoal, pendingCapsule, pendingTs)
+            }
+        } else if (remote != null) {
+            applyRemoteUserPreferences(remote)
+        }
+    }
+
+    private fun applyRemoteUserPreferences(dto: RemoteUserPreferencesDto) {
+        val epoch = runCatching { Instant.parse(normalizePgTimestamp(dto.updatedAt)).toEpochMilli() }
+            .getOrDefault(0L)
+        syncedHabitPreferencesFlow.value = SyncedHabitPreferences(
+            weeklyGoalDays = dto.weeklyGoalDays.coerceIn(3, 7),
+            showGratitudeCapsuleOnHome = dto.showGratitudeCapsule,
+            updatedAtEpochMs = epoch,
+        )
     }
 
     private fun refreshAndPersist(refreshToken: String): StoredAuthSession {

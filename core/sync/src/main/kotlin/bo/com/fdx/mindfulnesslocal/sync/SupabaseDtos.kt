@@ -165,3 +165,11 @@ data class RemoteSyncTombstoneDto(
     @SerialName("deleted_at") val deletedAt: String,
     @SerialName("server_updated_at") val serverUpdatedAt: String? = null,
 )
+
+@Serializable
+data class RemoteUserPreferencesDto(
+    @SerialName("user_id") val userId: String,
+    @SerialName("weekly_goal_days") val weeklyGoalDays: Int,
+    @SerialName("show_gratitude_capsule") val showGratitudeCapsule: Boolean = true,
+    @SerialName("updated_at") val updatedAt: String,
+)

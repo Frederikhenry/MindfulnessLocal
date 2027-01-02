@@ -1,6 +1,13 @@
 package bo.com.fdx.mindfulnesslocal.feature.habits
 
 import bo.com.fdx.mindfulnesslocal.domain.model.CreateSessionAggregate
+import bo.com.fdx.mindfulnesslocal.domain.result.DataResult
+import bo.com.fdx.mindfulnesslocal.domain.sync.SyncAuthState
+import bo.com.fdx.mindfulnesslocal.domain.sync.SyncNetworkPolicy
+import bo.com.fdx.mindfulnesslocal.domain.sync.SyncRepository
+import bo.com.fdx.mindfulnesslocal.domain.sync.SyncSignUpResult
+import bo.com.fdx.mindfulnesslocal.domain.sync.SyncStatusSnapshot
+import bo.com.fdx.mindfulnesslocal.domain.sync.SyncedHabitPreferences
 import bo.com.fdx.mindfulnesslocal.domain.time.TimeProvider
 import bo.com.fdx.mindfulnesslocal.domain.usecase.ComputeHabitAndValueUseCase
 import bo.com.fdx.mindfulnesslocal.domain.usecase.ListAssessmentsForSessionsUseCase
@@ -18,6 +25,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -193,5 +202,76 @@ class HabitViewModelTest {
             advanceUntilIdle()
             assertNull(vm.uiState.value.celebration)
             assertEquals(s2.value, prefsStore.current.lastCelebratedSessionId)
+        }
+
+    @Test
+    fun syncsPortableHabitPreferencesWithoutOverwritingLocalReminderSettings() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val meditationRepository = FakeMeditationRepository()
+            val catalogRepository = FakeCatalogRepository()
+            val prefsStore = InMemoryHabitPreferencesStore(
+                HabitPreferences(
+                    weeklyGoalDays = 4,
+                    dailyReminderEnabled = true,
+                    reminderHour = 19,
+                    reminderMinute = 45,
+                    showGratitudeCapsuleOnHome = true,
+                    updatedAtEpochMs = 1000L,
+                ),
+            )
+            val syncedFlow = MutableStateFlow<SyncedHabitPreferences?>(null)
+            var published: SyncedHabitPreferences? = null
+            val fakeSync = object : SyncRepository {
+                override fun observeSyncStatus(): Flow<SyncStatusSnapshot> = MutableStateFlow(SyncStatusSnapshot())
+                override suspend fun signInWithEmail(email: String, password: String) =
+                    DataResult.Success(SyncAuthState.SignedIn("u", email))
+                override suspend fun signUpWithEmail(email: String, password: String) =
+                    DataResult.Success(SyncSignUpResult.SignedIn(SyncAuthState.SignedIn("u", email)))
+                override suspend fun signOut() = DataResult.Success(Unit)
+                override suspend fun setNetworkPolicy(policy: SyncNetworkPolicy) = DataResult.Success(Unit)
+                override suspend fun triggerSyncNow() = DataResult.Success(Unit)
+                override fun notifyLocalDataChanged() = Unit
+                override fun observeSyncedHabitPreferences(): Flow<SyncedHabitPreferences?> = syncedFlow
+                override suspend fun publishSyncedHabitPreferences(
+                    weeklyGoalDays: Int,
+                    showGratitudeCapsuleOnHome: Boolean,
+                    updatedAtEpochMs: Long,
+                ): DataResult<Unit> {
+                    published = SyncedHabitPreferences(weeklyGoalDays, showGratitudeCapsuleOnHome, updatedAtEpochMs)
+                    return DataResult.Success(Unit)
+                }
+            }
+
+            val vm = HabitViewModel(
+                observeActiveSessions = ObserveActiveSessionsUseCase(meditationRepository),
+                observeAllTechniques = ObserveAllTechniquesUseCase(catalogRepository),
+                listAssessmentsForSessions = ListAssessmentsForSessionsUseCase(meditationRepository),
+                computeHabitAndValue = ComputeHabitAndValueUseCase(),
+                preferencesStore = prefsStore,
+                reminderScheduler = RecordingReminderScheduler(),
+                timeProvider = TimeProvider { now },
+                zoneId = zoneId,
+                workDispatcher = mainDispatcherRule.dispatcher,
+                syncRepository = fakeSync,
+            )
+            advanceUntilIdle()
+
+            // Incoming newer remote preferences update portable fields only
+            syncedFlow.value = SyncedHabitPreferences(
+                weeklyGoalDays = 6,
+                showGratitudeCapsuleOnHome = false,
+                updatedAtEpochMs = now.toEpochMilli() + 5_000L,
+            )
+            advanceUntilIdle()
+
+            assertEquals(6, vm.uiState.value.preferences.weeklyGoalDays)
+            assertFalse(vm.uiState.value.preferences.showGratitudeCapsuleOnHome)
+            assertTrue(vm.uiState.value.preferences.dailyReminderEnabled)
+            assertEquals(19, vm.uiState.value.preferences.reminderHour)
+
+            // Local update publishes portable fields upstream
+            vm.onWeeklyGoalSelected(5)
+            advanceUntilIdle()
+            assertEquals(5, published?.weeklyGoalDays)
         }
 }

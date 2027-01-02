@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import bo.com.fdx.mindfulnesslocal.R
+import bo.com.fdx.mindfulnesslocal.domain.sync.SyncAuthState
 import bo.com.fdx.mindfulnesslocal.feature.feedback.InAppFeedbackUiState
 import bo.com.fdx.mindfulnesslocal.feature.feedback.InAppFeedbackViewModel
 import bo.com.fdx.mindfulnesslocal.feature.feedback.SettingsFeedbackSummaryCard
@@ -398,6 +399,12 @@ fun SettingsScreen(
                 }
             }
 
+            ReleaseMigrationReadinessCard(
+                syncState = syncState,
+                autoBackupEnabled = autoBackupEnabled,
+                onOpenBackup = onOpenBackup,
+            )
+
             ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(18.dp),
@@ -585,5 +592,77 @@ fun SettingsScreen(
                 if (!isPreparingShare) showShareAppDialog = false
             },
         )
+    }
+}
+
+@Composable
+private fun ReleaseMigrationReadinessCard(
+    syncState: SyncAccountUiState,
+    autoBackupEnabled: Boolean,
+    onOpenBackup: () -> Unit,
+) {
+    val isSignedInAndClean = syncState.status.authState is SyncAuthState.SignedIn &&
+        syncState.status.pendingOutboxCount == 0
+    val colors = MaterialTheme.colorScheme
+
+    ElevatedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("settings-release-migration-card"),
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "Transición segura Debug → Release",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = "El canal Debug usa firma local y el canal Release usa tu keystore privado. Antes de cambiar de firma sobre este ID, confirma los 2 resguardos o usa el canal paralelo .dev (Ancla Dev).",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+            Surface(
+                color = colors.surfaceContainerLow,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = if (isSignedInAndClean) {
+                            "1. Sync Supabase al día (Outbox: 0 pendientes)"
+                        } else {
+                            "1. Sync Supabase: inicia sesión y vacía Outbox (${syncState.status.pendingOutboxCount} pend.)"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isSignedInAndClean) colors.primary else colors.onSurface,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = if (autoBackupEnabled) {
+                            "2. Protección D7B activa (exporta además un ZIP portátil previo)"
+                        } else {
+                            "2. Respaldo D7: exporta un ZIP portátil antes de cambiar de firma"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = onOpenBackup,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("settings-migration-backup-button"),
+            ) {
+                Text("Preparar respaldo ZIP D7")
+            }
+        }
     }
 }

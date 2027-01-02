@@ -1,6 +1,6 @@
 # Diagrama Vivo del Sistema (Living System Diagram)
 
-> **Última actualización:** Etapa Hábitos Serenos, Escudos de Pausa e Inteligencia Local (sobre Room v3 + UX-10)
+> **Última actualización:** Etapa Producción Firmada (R8 + AAB + `.dev`), Protocolo de Transición Segura y Preferencias Portables `0002` (sobre Room v3 + UX-10)
 > **Regla:** Este archivo debe actualizarse en cada hito para reflejar módulos reales, esquema Room, flujo de sincronización, navegación y estado de avance.
 
 ## 1. Arquitectura Modular y Fronteras Limpias
@@ -54,7 +54,7 @@ sequenceDiagram
     Q->>P: Verifica sesión autenticada + política de red
     alt Red permitida (Tiempo real o Wi-Fi activo)
         P->>S: Upsert idempotente (on_conflict=id) / DELETE tombstone
-        S-->>B: Realtime postgres_changes (WebSocket)
+        S->>B: Realtime postgres_changes (WebSocket: tablas 0001 + user_preferences 0002)
         B->>B: Merge seguro en Room (sin re-encolar outbox)
         B-->>B: UI de Dispositivo B actualizada en vivo
     else Offline o Esperando Wi-Fi
@@ -71,7 +71,7 @@ flowchart TD
     ROOT --> HOME["Tab 1: Inicio (Celebración, Racha + Escudos de Pausa, Meta/Reto semanal, Cápsula de gratitud, Descubrimiento, CTA + Registrar)"]
     ROOT --> HIST["Tab 2: Historial (Búsqueda, Filtros por origen/técnica/fecha)"]
     ROOT --> INS["Tab 3: Análisis (Evolución mensual/Niveles, Mapa 16 sem Canvas, Qué funciona mejor, Auditoría D5/D6)"]
-    ROOT --> SET["Tab 4: Ajustes (Cuenta/Sync Supabase, Metas + Recordatorios WorkManager opt-in, Backups, Contexto Dev, Compartir APK)"]
+    ROOT --> SET["Tab 4: Ajustes (Cuenta/Sync Supabase, Metas/Prefs Portables + Recordatorios, Guía Migración Release, Contexto Dev, Compartir APK)"]
 
     HOME -->|"+ Registrar sesión / 5 min / Borrador"| REG["RegisterSessionScreen (Rápido / Detallado, D6, Post-Save D5)"]
     HOME -->|"Tap sesión"| DET["SessionDetailScreen (Edición, Reflexión, Evaluaciones D5, Papelera)"]
@@ -99,4 +99,5 @@ flowchart LR
     S6 --> S7["Paso 6: Racha + Escudos, Heatmap, Qué funciona mejor & Recordatorios Opt-In ✅ Validado"]
     S7 --> S8["Paso 7: Feedback In-App Ilimitado + Trazabilidad & Descubrimiento Multi-ADE ✅ Validado"]
     S8 --> S9["Paso 8: DevOps Release R8 (2.2 MB), Lint 0-Err, Batch Sync 100x & CI ✅ Validado"]
+    S9 --> S10["Paso 9: Keystore Release Firmado (APK+AAB), Canal .dev, Prefs Sync 0002 & Smoke R8 ✅ Validado"]
 ```

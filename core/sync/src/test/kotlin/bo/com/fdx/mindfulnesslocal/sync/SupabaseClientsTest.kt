@@ -187,4 +187,33 @@ class SupabaseClientsTest {
         assertTrue(batchReq.path!!.contains("on_conflict=user_id,id"))
         assertTrue(batchReq.body.readUtf8().trimStart().startsWith("["))
     }
+
+    @Test
+    fun userPreferencesUpsertsPullsAndHandles404BackwardsCompatibility() {
+        server.enqueue(MockResponse().setResponseCode(404))
+        server.enqueue(MockResponse().setResponseCode(201))
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """[{"user_id":"u-1","weekly_goal_days":6,"show_gratitude_capsule":false,"updated_at":"2027-01-01T15:00:00+00:00"}]""",
+            ),
+        )
+
+        val postgrest = SupabasePostgrestClient(testConfig)
+        assertEquals(null, postgrest.pullUserPreferences("tok_1"))
+
+        val upserted = postgrest.upsertUserPreferences(
+            accessToken = "tok_1",
+            dto = RemoteUserPreferencesDto(
+                userId = "u-1",
+                weeklyGoalDays = 6,
+                showGratitudeCapsule = false,
+                updatedAt = "2027-01-01T15:00:00Z",
+            ),
+        )
+        assertTrue(upserted)
+
+        val pulled = postgrest.pullUserPreferences("tok_1")
+        assertEquals(6, pulled?.weeklyGoalDays)
+        assertEquals(false, pulled?.showGratitudeCapsule)
+    }
 }

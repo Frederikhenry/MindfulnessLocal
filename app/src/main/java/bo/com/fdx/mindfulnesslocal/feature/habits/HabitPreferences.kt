@@ -17,6 +17,7 @@ data class HabitPreferences(
     val streakAtRiskReminderEnabled: Boolean = true,
     val showGratitudeCapsuleOnHome: Boolean = true,
     val lastCelebratedSessionId: String? = null,
+    val updatedAtEpochMs: Long = 0L,
 ) {
     fun normalized(): HabitPreferences = copy(
         prefsVersion = CURRENT_VERSION,
@@ -27,6 +28,7 @@ data class HabitPreferences(
         reminderHour = reminderHour.coerceIn(0, 23),
         reminderMinute = reminderMinute.coerceIn(0, 59),
         lastCelebratedSessionId = lastCelebratedSessionId?.trim()?.ifBlank { null },
+        updatedAtEpochMs = updatedAtEpochMs.coerceAtLeast(0L),
     )
 
     companion object {

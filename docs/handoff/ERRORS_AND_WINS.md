@@ -44,6 +44,10 @@ Este documento conserva la memoria técnica verificada de **MindfulnessLocal / A
 ### 9. Incompatibilidad parcial de `CatalogItemId` / `TimePrecision` en fixtures sintéticos
 - **Regla recordada:** `:core:model` valida UUID portátil en `CatalogItemId` (las técnicas del sistema mantienen `isSystem = true` y UUID v4; distinguir técnicas personalizadas por `!it.isSystem` en UI) y exige `plannedDurationSeconds == null` o coherencia estricta en `DATE_ONLY`.
 
+### 10. BOM UTF-8 en `keystore.properties` bajo Windows + Caché de Configuración Gradle
+- **Error:** Un archivo `keystore.properties` escrito en Windows con BOM UTF-8 (`0xEF 0xBB 0xBF`) anteponía `\uFEFF` a la primera clave (`ANCLA_KEYSTORE_PATH`) al leerse con `Properties.load()`, y las lecturas directas de `java.io.File` no invalidaban `org.gradle.configuration-cache=true`, produciendo en silencio `app-release-unsigned.apk` y `.aab` sin firma.
+- **Solución aplicada:** Leer `local.properties` y `keystore.properties` mediante `providers.fileContents(...).asText.orNull?.removePrefix("\uFEFF")` más `providers.environmentVariable(...)` en `app/build.gradle.kts`, guardar `keystore.properties` sin BOM y verificar siempre la salida real con `apksigner verify --print-certs` y `jarsigner -verify`.
+
 ---
 
 ## Aciertos Arquitectónicos y de Producto
@@ -82,3 +86,7 @@ Este documento conserva la memoria técnica verificada de **MindfulnessLocal / A
 ### 9. Lint `FullBackupContent`, Release R8 y Sync por Lotes Deterministas (`0.2.0`)
 - **Acierto y error evitado:** En `backup_rules.xml` y `data_extraction_rules.xml`, usar únicamente `<include domain="database" path="ancla.db" .../>` (sin `<exclude>` inválidos de `cache`/`noBackup`) activa modo allowlist estricto y elimina 21 errores de Android Lint sin baseline; en pruebas instrumentadas de librerías (`:core:sync:androidTest`), interceptar `OkHttpClient` evita `SocketException EPERM` de `MockWebServer` por ausencia de permiso `INTERNET` en la librería; en `:core:sync`, `order=server_updated_at.asc,id.asc` más lotes JSON de `100` con fallback `409` escalan sincronización multi-año.
 - **Beneficio directo:** `:app:lintDebug` en `0` errores, `app-release-unsigned.apk` comprimido con R8 a `2.2 MB`, `pytest` + chequeo SQL RLS en CI y push masivo 100× más rápido.
+
+### 10. Producción Firmada R8, Canal `.dev` Paralelo, Preferencias Portables (`0002`) y Tooling Python Aislado
+- **Acierto:** Firmar `app-release.apk` (`2.21 MB`) y `app-release.aab` (`5.77 MB`) desde `private/` + `keystore.properties` (sin riesgo sobre `ancla.db` gracias al protocolo guiado `ReleaseMigrationReadinessCard` + variante paralela `.dev`), extender Supabase con `public.user_preferences` (RLS estricto, 0 alertas de seguridad, fallback silencioso ante HTTP 404 para entornos sin `0002`) solo para `weeklyGoalDays` y `showGratitudeCapsuleOnHome` (sin tocar Room v3 ni alarmas locales), y aislar `tools/legacy_import` + `tools/analysis` (`Pillow` + `tzdata`) mediante `tools/run_python_tools_tests.ps1`.
+- **Beneficio directo:** Smoke test de `app-release.apk` minificado con R8 verificado sin excepciones en `Ancla_UX9` (`PID` activo, Room + Kotlinx Serialization + UI Feedback operativos), suite conectada completa en verde y cero dependencias globales contaminando el equipo.

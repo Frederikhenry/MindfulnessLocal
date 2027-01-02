@@ -39,3 +39,9 @@ data class SyncStatusSnapshot(
     val lastError: String? = null,
     val realtimeConnected: Boolean = false,
 )
+
+data class SyncedHabitPreferences(
+    val weeklyGoalDays: Int,
+    val showGratitudeCapsuleOnHome: Boolean,
+    val updatedAtEpochMs: Long,
+)
