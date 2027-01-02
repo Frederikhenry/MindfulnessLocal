@@ -114,7 +114,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Run core:sync and habit/feedback smoke tests on API 30 ATD
-        uses: reactive-circus/android-emulator-runner@v2
+        uses: ReactiveCircus/android-emulator-runner@v2
         with:
           api-level: 30
           target: aosp_atd

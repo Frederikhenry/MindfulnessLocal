@@ -110,6 +110,31 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release-dist/* \
-            --title "Ancla $GITHUB_REF_NAME" \
-            --notes "Automated signed Release build (R8 minified APK + Play App Bundle AAB + SHA256SUMS)."
+          created=false
+          for attempt in 1 2 3; do
+            if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+              created=true
+              break
+            fi
+            if gh release create "$GITHUB_REF_NAME" \
+              --target "$GITHUB_SHA" \
+              --title "Ancla $GITHUB_REF_NAME" \
+              --notes "Automated signed Release build (R8 minified APK + Play App Bundle AAB + SHA256SUMS)."; then
+              created=true
+              break
+            fi
+            sleep 5
+          done
+          test "$created" = "true"
+          for asset in release-dist/*; do
+            uploaded=false
+            for attempt in 1 2 3; do
+              if gh release upload "$GITHUB_REF_NAME" "$asset" --clobber; then
+                uploaded=true
+                break
+              fi
+              sleep 4
+            done
+            test "$uploaded" = "true"
+          done
+          gh release view "$GITHUB_REF_NAME" --json tagName,name,assets
